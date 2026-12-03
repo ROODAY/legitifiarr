@@ -89,7 +89,7 @@ function computeStatuses(db: Db, rows: TitleRow[], now: Date): Map<number, Title
       })
       .from(offers)
       .innerJoin(priceSources, eq(priceSources.id, offers.priceSourceId))
-      .where(inArray(offers.titleId, ids))
+      .where(and(inArray(offers.titleId, ids), eq(priceSources.enabled, true)))
       .all(),
     (o) => o.titleId,
   );

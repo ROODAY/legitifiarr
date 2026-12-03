@@ -30,6 +30,16 @@ function addOffer(db: Db, titleId: number, priceMinor: number): void {
 }
 
 describe('status and summary', () => {
+  it('offers from disabled price sources do not count', () => {
+    const db = setup();
+    addOffer(db, idOf(db, 'Alpha'), 1000);
+    expect(getSummary(db, NOW).costToGoMinor).toBe(1000);
+    db.update(priceSources).set({ enabled: false }).run();
+    const s = getSummary(db, NOW);
+    expect(s.costToGoMinor).toBe(0);
+    expect(s.titlesWithoutPrice).toBe(3);
+  });
+
   it('summary counts titles without price', () => {
     const db = openDb(':memory:');
     db.insert(connectors).values({ type: 'radarr', name: 'c', url: 'http://c', apiKey: 'k' }).run();
