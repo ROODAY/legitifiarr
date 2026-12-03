@@ -21,4 +21,18 @@ describe('offers api', () => {
     expect((await app.inject({ method: 'PATCH', url: '/api/v1/offers/9', payload: { userConfirmed: true } })).statusCode).toBe(404);
     expect((await app.inject({ method: 'PATCH', url: '/api/v1/offers/1', payload: { coverage: { kind: 'x' } } })).statusCode).toBe(400);
   });
+
+  it('confirms without touching coverage', async () => {
+    const { app, db } = makeApp();
+    seedLibrary(db);
+    db.insert(priceSources).values({ type: 'itunes', name: 's', enabled: true, config: {} }).run();
+    db.insert(offers).values({
+      titleId: 1, priceSourceId: 1, store: 'S', listingTitle: 'L', format: 'bluray', condition: 'new',
+      priceMinor: 999, currency: 'USD', country: 'US', url: 'http://x', coverage: { kind: 'movie' },
+      confidence: 'low', fetchedAt: '2026-12-01',
+    }).run();
+    const res = await app.inject({ method: 'PATCH', url: '/api/v1/offers/1', payload: { userConfirmed: true } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ userConfirmed: true, coverage: { kind: 'movie' } });
+  });
 });

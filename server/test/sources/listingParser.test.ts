@@ -26,6 +26,20 @@ describe('parseListing', () => {
   it('listing with wrong year is low confidence', () => {
     expect(parseListing('Dune DVD 1984', dune)?.confidence).toBe('low');
   });
+  it('ignores years that are part of the title', () => {
+    const br = { kind: 'movie' as const, title: 'Blade Runner 2049', year: 2017 };
+    const odyssey = { kind: 'movie' as const, title: '2001: A Space Odyssey', year: 1968 };
+    const nineteen = { kind: 'movie' as const, title: '1917', year: 2019 };
+    expect(parseListing('Blade Runner 2049 4K UHD Blu-ray 2017', br)?.confidence).toBe('high');
+    expect(parseListing('Blade Runner 2049 Blu-ray', br)?.confidence).toBe('high');
+    expect(parseListing('Blade Runner 2049 Blu-ray 1982', br)?.confidence).toBe('low');
+    expect(parseListing('2001: A Space Odyssey Blu-ray 1968', odyssey)?.confidence).toBe('high');
+    expect(parseListing('2001: A Space Odyssey Blu-ray', odyssey)?.confidence).toBe('high');
+    expect(parseListing('2001: A Space Odyssey Blu-ray 2010', odyssey)?.confidence).toBe('low');
+    expect(parseListing('1917 DVD 2019', nineteen)?.confidence).toBe('high');
+    expect(parseListing('1917 DVD', nineteen)?.confidence).toBe('high');
+    expect(parseListing('1917 DVD 1990', nineteen)?.confidence).toBe('low');
+  });
   it('drops posters, no-format and unrelated titles', () => {
     expect(parseListing('Dune poster 24x36', dune)).toBeNull();
     expect(parseListing('Dune 2021 collectible', dune)).toBeNull();

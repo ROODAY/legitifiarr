@@ -48,12 +48,16 @@ export function parseListing(
   if (kw.drop.test(text)) return null;
   const format = detectFormat(text, kw);
   if (!format) return null;
-  if (!` ${normalizeTitle(text)} `.includes(` ${normalizeTitle(q.title)} `)) return null;
+  const paddedText = ` ${normalizeTitle(text)} `;
+  const paddedTitle = ` ${normalizeTitle(q.title)} `;
+  if (!paddedText.includes(paddedTitle)) return null;
 
   if (q.kind === 'movie') {
     let confidence: Confidence = kw.seriesWords.test(text) || kw.lowConfidence.test(text) ? 'low' : 'high';
     if (q.year !== null) {
-      for (const m of text.matchAll(/\b(19|20)\d{2}\b/g)) {
+      // Strip the title itself so years inside it ("Blade Runner 2049") are not mistaken for release years.
+      const rest = paddedText.replace(paddedTitle, ' ');
+      for (const m of rest.matchAll(/\b(19|20)\d{2}\b/g)) {
         if (Math.abs(Number(m[0]) - q.year) > 1) confidence = 'low';
       }
     }
