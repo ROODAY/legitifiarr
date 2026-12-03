@@ -1,0 +1,7 @@
+{
+  "name": "legitifiarr",
+  "private": true,
+  "workspaces": ["server", "web"],
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "npm -w server test" }
+}
