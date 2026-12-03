@@ -21,7 +21,7 @@ It connects to the user's existing *arr apps (Sonarr, Radarr) to learn what's in
 
 ## Non-goals (v1)
 
-- Markets outside the US (design should not preclude adding regions later; store region as a setting/field).
+- Actively supporting markets outside the US (only US is tested/verified in v1).
 - Auto-buying anything, carts, or checkout.
 - Price-drop alerts/notifications (nice later, not v1).
 - Music/books (connector architecture should allow it later).
@@ -35,7 +35,7 @@ It connects to the user's existing *arr apps (Sonarr, Radarr) to learn what's in
 
 ## Constraints
 
-- US market first.
+- US market first, but **written to extend easily to other markets, stores and currencies** (user requirement). The market (country, currency, language) is a setting defaulting to US/USD/en. Price sources declare which countries they support and receive the market in each query. Money is stored as integer minor units with an ISO currency on every offer and purchase. Totals use only the active market's currency (no FX conversion in v1). The UI formats money via `Intl.NumberFormat`. Nothing outside the defaults and per-source lookup tables hard-codes US/USD.
 - Runs as a single Docker container, like other *arrs. Config + SQLite DB in a mounted `/config` volume.
 - Stack (agreed): TypeScript backend, React web UI, SQLite.
 

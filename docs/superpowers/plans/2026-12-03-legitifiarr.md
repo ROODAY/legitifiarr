@@ -12,8 +12,13 @@
 
 ## Global Constraints
 
-- US market only for v1: request country `US` / `EBAY_US` / `country=us`; all prices USD.
-- Money is stored and passed as **integer cents** everywhere (`priceCents`, `pricePaidCents`, `costToGoCents`). Never floats.
+- **Market-agnostic code, US defaults.**
+  - Nothing hard-codes a country, currency or language outside `DEFAULT_MARKET` (`{ country: 'US', currency: 'USD', language: 'en' }` in `domain/market.ts`) and per-source lookup tables.
+  - The active market is the `market` setting. Sources read it from `TitleQuery.market`.
+  - Each source declares `supportedCountries`, and refresh skips sources that don't support the active country.
+  - Every offer and purchase stores its `currency`. Totals count only offers in the active market's currency; there's no FX conversion in v1.
+  - The UI formats money with `Intl.NumberFormat` using the currency. No `$` is hard-coded.
+- Money is stored and passed as **integer minor units** (e.g. cents) everywhere (`priceMinor`, `pricePaidMinor`, `costToGoMinor`), always alongside a `currency` (ISO 4217). Never floats.
 - Sonarr/Radarr are read-only: connectors issue `GET` requests only.
 - No paid services. Tests never touch the network: every connector/source takes an injected `fetch` (`HttpFetch = typeof fetch`) and is tested against fixtures in `server/test/fixtures/`.
 - Format values (exact strings): `dvd`, `bluray`, `uhd_bluray`, `digital_sd`, `digital_hd`, `digital_uhd`. Physical order `dvd < bluray < uhd_bluray`; digital order `digital_sd < digital_hd < digital_uhd`. Physical and digital are never compared.
@@ -30,7 +35,7 @@
 1. **A re-sync after the user marks ownership must keep the ownership.** Episodes are upserted by `(titleId, season, episode)` and never deleted and recreated. Test: Task 6 `keeps purchases across re-sync`.
 2. **An unreachable *arr or a bad API key** fails that connector's sync only. Existing titles stay untouched, and the error is stored on the connector. Test: Task 6 `failed fetch leaves library unchanged and records error`.
 3. **One price source throwing or returning garbage** must not lose other sources' offers or that source's previous offers. Its error goes to source health. Test: Task 8 `failing source keeps its old offers and others still refresh`.
-4. **A show that no eligible offers can cover** shows "no price" (`costToGoCents: null`), not $0, and the summary counts it in `titlesWithoutPrice`. Tests: Task 3 `returns null when uncoverable`, Task 7 `summary counts titles without price`.
+4. **A show that no eligible offers can cover** shows "no price" (`costToGoMinor: null`), not $0, and the summary counts it in `titlesWithoutPrice`. Tests: Task 3 `returns null when uncoverable`, Task 7 `summary counts titles without price`.
 5. **Same-title remakes** (e.g. *Dune* 1984 vs 2021) must not match the wrong year at high confidence. Tests: Task 8 `remake with different year is low confidence`, Task 9 `listing with wrong year is low confidence`.
 
 ---
@@ -73,7 +78,7 @@ Web imports server DTO types with `import type` via the tsconfig path alias `@se
 ### Task 1: Scaffold + format domain
 
 **Files:**
-- Create: root `package.json`, `.gitignore` (node_modules, dist, config, *.db), `server/package.json`, `server/tsconfig.json`, `server/vitest.config.ts`, `server/src/domain/types.ts`, `server/src/domain/formats.ts`
+- Create: root `package.json`, `.gitignore` (node_modules, dist, config, *.db), `server/package.json`, `server/tsconfig.json`, `server/vitest.config.ts`, `server/src/domain/types.ts`, `server/src/domain/market.ts`, `server/src/domain/formats.ts`
 - Test: `server/test/domain/formats.test.ts`
 
 **Interfaces:**
@@ -96,6 +101,7 @@ Web imports server DTO types with `import type` via the tsconfig path alias `@se
   export type Confidence = 'high' | 'low';
   export type Condition = 'new' | 'used';
   ```
+- Produces (`domain/market.ts`): `export interface Market { country: string; currency: string; language: string }` (ISO 3166-1 alpha-2, ISO 4217, ISO 639-1) and `export const DEFAULT_MARKET: Market = { country: 'US', currency: 'USD', language: 'en' }`. This is the only place US/USD/en appear as defaults.
 - Produces (`domain/formats.ts`): `isPhysical(f: Format): f is PhysicalFormat`, `meetsProfile(f: Format, p: Profile): boolean`, `episodeState(owned: Format[], p: Profile, mode: DisplayMode): EpisodeState`, `assertValidProfile(p: Pick<Profile,'physicalMin'|'digitalMin'>): void` (throws `Error('profile needs a physical or digital target')`).
 
 - [ ] **Step 1: Scaffold.** Root `package.json` with `"private": true, "workspaces": ["server","web"]`, scripts `test: npm -w server test`. Server: `"type": "module"`, deps `fastify @fastify/static better-sqlite3 drizzle-orm croner cheerio zod`, dev deps `typescript tsx vitest drizzle-kit @types/node @types/better-sqlite3`, scripts `dev: tsx watch src/main.ts`, `build: tsc -p .`, `test: vitest run`. tsconfig: `strict`, `module/moduleResolution: NodeNext`, `target ES2022`, `outDir dist`. Run `npm install`.
@@ -171,11 +177,11 @@ Web imports server DTO types with `import type` via the tsconfig path alias `@se
 **Interfaces:**
 - Produces:
   ```ts
-  export interface CoverOption { offerId: number; priceCents: number; unitIds: number[] }
-  export interface CoverResult { offerIds: number[]; totalCents: number }
+  export interface CoverOption { offerId: number; priceMinor: number; unitIds: number[] }
+  export interface CoverResult { offerIds: number[]; totalMinor: number }
   export function cheapestCover(needed: number[], options: CoverOption[]): CoverResult | null
   ```
-  - `needed` empty → `{ offerIds: [], totalCents: 0 }`.
+  - `needed` empty → `{ offerIds: [], totalMinor: 0 }`.
   - Some needed unit is covered by no option → `null`.
   - The result is exact (minimum total). On ties, prefer fewer offers.
 
@@ -206,16 +212,16 @@ Web imports server DTO types with `import type` via the tsconfig path alias `@se
 - Consumes: Tasks 1–3.
 - Produces:
   ```ts
-  export interface OfferForStatus { id: number; sourceType: string; format: Format; condition: Condition | null; priceCents: number; coverage: Coverage | null; confidence: Confidence; userConfirmed: boolean }
+  export interface OfferForStatus { id: number; sourceType: string; format: Format; condition: Condition | null; priceMinor: number; currency: string; coverage: Coverage | null; confidence: Confidence; userConfirmed: boolean }
   export interface OfferFilters { formats?: Format[]; sourceTypes?: string[]; conditions?: Condition[] }
   export interface TitleStatusInput {
     kind: 'movie' | 'series'; episodes: EpisodeRef[];
     owned: { episodeId: number | null; format: Format }[];   // movie rows use episodeId null
     profile: Profile; mode: DisplayMode; includeSpecials: boolean; now: Date;
-    offers: OfferForStatus[]; filters: OfferFilters;
+    offers: OfferForStatus[]; filters: OfferFilters; currency: string;   // active market currency
   }
-  export interface TitleStatus { state: TitleState; doneCount: number; totalCount: number; costToGoCents: number | null; suggestedOfferIds: number[]; partialSeasons: number[] }
-  export function isOfferEligible(o: OfferForStatus, profile: Profile, mode: DisplayMode, filters: OfferFilters): boolean
+  export interface TitleStatus { state: TitleState; doneCount: number; totalCount: number; costToGoMinor: number | null; suggestedOfferIds: number[]; partialSeasons: number[] }
+  export function isOfferEligible(o: OfferForStatus, profile: Profile, mode: DisplayMode, filters: OfferFilters, currency: string): boolean
   export function computeTitleStatus(input: TitleStatusInput): TitleStatus
   ```
   Rules:
@@ -230,18 +236,20 @@ Web imports server DTO types with `import type` via the tsconfig path alias `@se
   - **Eligible offers.** An offer is eligible when all of these hold:
     - it has non-null coverage;
     - it is high confidence or `userConfirmed`;
+    - its `currency` equals the active currency (no FX in v1);
     - it passes the filters (an empty or absent filter allows all);
     - in `format` mode, it also passes `meetsProfile`.
   - **Cost.** Run `cheapestCover` over the not-done units, using the eligible offers resolved with `resolveCoverage`.
   - **Partial seasons.** `partialSeasons` lists the countable seasons where some units own something and some own nothing, sorted ascending.
 
 - [ ] **Step 1: Write failing tests:**
-  - `movie not owned uses cheapest eligible offer`: offers are a bluray at 1500, a dvd at 500, and a low-confidence bluray at 100. Profile is physical bluray. In `format` mode: `costToGoCents` 1500, state `not_owned`. In `simple` mode: `costToGoCents` 500.
+  - `movie not owned uses cheapest eligible offer`: offers are a bluray at 1500, a dvd at 500, and a low-confidence bluray at 100. Profile is physical bluray. In `format` mode: `costToGoMinor` 1500, state `not_owned`. In `simple` mode: `costToGoMinor` 500.
   - `low confidence counts once user confirmed`: the same 100 offer with `userConfirmed: true` → 100.
   - `series partial with partialSeasons`: S1 fully owned on bluray, S2 has 1 of 2 episodes owned → state `partial`, `doneCount` 3, `totalCount` 4, `partialSeasons` `[2]`.
   - `below_target`: every episode is owned on dvd, profile bluray, `format` mode → `below_target`. Same data in `simple` mode → `at_target`, cost 0.
   - `uncoverable gives null cost`.
   - `filters restrict sources and conditions`: a used eBay offer at 300 and a new offer at 900, with filter `conditions: ['new']` → 900.
+  - `ignores offers in another currency`: a GBP offer at 100 and a USD offer at 900, with `currency: 'USD'` → 900.
 - [ ] **Step 2: Run.** Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run.** Expected: PASS.
@@ -264,21 +272,21 @@ Web imports server DTO types with `import type` via the tsconfig path alias `@se
   - `title_links(titleId fk, connectorId fk, arrId int, pk(titleId, connectorId))`
   - `episodes(id pk, titleId fk, season int, episode int, name text, airDate text null, removed int bool default 0, unique(titleId, season, episode))`
   - `profiles(id pk, name text, physicalMin text null, digitalMin text null, isDefault int bool)`
-  - `purchases(id pk, titleId fk, format text, store text null, pricePaidCents int null, purchasedAt text null, notes text null, offerId int null, createdAt text)`
+  - `purchases(id pk, titleId fk, format text, store text null, pricePaidMinor int null, currency text null, purchasedAt text null, notes text null, offerId int null, createdAt text)`
   - `purchase_episodes(purchaseId fk cascade, episodeId fk, pk(purchaseId, episodeId))`
   - `price_sources(id pk, type text, name text, enabled int bool, config text json, lastSuccessAt text null, lastError text null, lastErrorAt text null)`
-  - `offers(id pk, titleId fk, priceSourceId fk cascade, store text, listingTitle text, format text, condition text null, priceCents int, url text, coverage text json null, confidence text, userConfirmed int bool default 0, fetchedAt text)`
+  - `offers(id pk, titleId fk, priceSourceId fk cascade, store text, listingTitle text, format text, condition text null, priceMinor int, currency text, country text, url text, coverage text json null, confidence text, userConfirmed int bool default 0, fetchedAt text)`
   - `settings(key text pk, value text json)`
 - `openDb(file: string): Db` (better-sqlite3 + drizzle) runs migrations from `server/drizzle`. If no profile exists, it seeds a default profile `{name:'Any physical or digital', physicalMin:'dvd', digitalMin:'digital_sd', isDefault:true}`. Exports `type Db`.
 - `settings.ts`:
   ```ts
-  export interface AppSettings { displayMode: DisplayMode; includeSpecials: boolean; offerFilters: OfferFilters;
+  export interface AppSettings { market: Market; displayMode: DisplayMode; includeSpecials: boolean; offerFilters: OfferFilters;
     authEnabled: boolean; authUsername: string | null; authPasswordHash: string | null; apiKey: string;
     librarySyncCron: string; priceRefreshCron: string; priceStaleDays: number; priceRefreshBatch: number }
   export function getSettings(db: Db): AppSettings
   export function updateSettings(db: Db, patch: Partial<AppSettings>): AppSettings
   ```
-  - Defaults: `simple`, `false`, `{}`, `false`, `null`, `null`, a 32-hex `apiKey` generated and persisted on first read, `'0 */6 * * *'`, `'15 * * * *'`, `7`, `25`.
+  - Defaults: `DEFAULT_MARKET`, `simple`, `false`, `{}`, `false`, `null`, `null`, a 32-hex `apiKey` generated and persisted on first read, `'0 */6 * * *'`, `'15 * * * *'`, `7`, `25`.
 - `connectors/types.ts`:
   ```ts
   export type HttpFetch = typeof fetch;
@@ -350,7 +358,7 @@ Web imports server DTO types with `import type` via the tsconfig path alias `@se
 - Consumes: Tasks 2, 4, 5, 6.
 - Produces (`purchases.ts`):
   ```ts
-  export interface PurchaseInput { titleId: number; format: Format; coverage?: Coverage; episodeIds?: number[]; store?: string; pricePaidCents?: number; purchasedAt?: string; notes?: string; offerId?: number }
+  export interface PurchaseInput { titleId: number; format: Format; coverage?: Coverage; episodeIds?: number[]; store?: string; pricePaidMinor?: number; purchasedAt?: string; notes?: string; offerId?: number }
   export function createPurchase(db: Db, input: PurchaseInput): number
   export function bulkMarkOwned(db: Db, input: { titleIds: number[]; format: Format; store?: string }): number[]
   export function extendSeason(db: Db, input: { titleId: number; season: number }): number | null
@@ -366,7 +374,7 @@ Web imports server DTO types with `import type` via the tsconfig path alias `@se
   export interface TitleQueryParams { kind?: 'movie'|'series'; state?: TitleState; search?: string; sort?: 'title'|'cost'|'progress'; dir?: 'asc'|'desc' }
   export function getTitleStatus(db: Db, titleId: number, now: Date): TitleStatus
   export function listTitles(db: Db, q: TitleQueryParams, now: Date): TitleListItem[]
-  export interface LibrarySummary { titleCount: number; atTargetCount: number; percentLegit: number; costToGoCents: number; titlesWithoutPrice: number; spentCents: number }
+  export interface LibrarySummary { titleCount: number; atTargetCount: number; percentLegit: number; costToGoMinor: number; titlesWithoutPrice: number; spentMinor: number; currency: string }
   export function getSummary(db: Db, now: Date): LibrarySummary
   ```
   - The profile is the title's `profileId`, or the default profile if null.
@@ -375,15 +383,16 @@ Web imports server DTO types with `import type` via the tsconfig path alias `@se
   - `listTitles` excludes `removedFromArr` titles unless they have purchases.
   - With `sort: 'cost'`, titles whose cost is null go last.
   - `percentLegit` = `atTargetCount / titleCount * 100`, rounded to 1 decimal (0 when no titles).
-  - `costToGoCents` sums the non-null costs.
-  - `spentCents` sums `pricePaidCents`.
+  - `costToGoMinor` sums the non-null costs.
+  - `spentMinor` sums `pricePaidMinor` of purchases whose `currency` is the active currency or null.
+  - `currency` is the active market currency (`getSettings(db).market.currency`). `createPurchase` defaults `currency` to it when a price is given.
 
 - [ ] **Step 1: Write failing tests** (seed with `syncConnector` from Task 6 plus direct offer inserts):
   - `createPurchase by seasons`: S1 coverage marks only the S1 episodes.
   - `bulkMarkOwned marks whole series`.
   - `extendSeason covers gained episodes`: buy S1 on bluray, then re-sync with an added S1E3 → `getTitleStatus` has `partialSeasons` `[1]`. After `extendSeason`, the S1E3 purchase has format `bluray` and the season is no longer partial.
-  - `summary counts titles without price`: one movie with an offer at 1000 and one without → `costToGoCents` 1000, `titlesWithoutPrice` 1.
-  - `spentCents sums prices paid`.
+  - `summary counts titles without price`: one movie with an offer at 1000 and one without → `costToGoMinor` 1000, `titlesWithoutPrice` 1.
+  - `spentMinor sums prices paid`.
   - `listTitles sort cost puts null last`.
 - [ ] **Step 2: Run.** Expected: FAIL.
 - [ ] **Step 3: Implement.**
@@ -401,11 +410,11 @@ Web imports server DTO types with `import type` via the tsconfig path alias `@se
 **Interfaces:**
 - Produces (`types.ts`):
   ```ts
-  export interface TitleQuery { titleId: number; kind: 'movie'|'series'; title: string; year: number | null; tmdbId: number | null; tvdbId: number | null; imdbId: string | null }
-  export interface OfferInput { store: string; listingTitle: string; format: Format; condition: Condition | null; priceCents: number; url: string; coverage: Coverage | null; confidence: Confidence }
+  export interface TitleQuery { titleId: number; kind: 'movie'|'series'; title: string; year: number | null; tmdbId: number | null; tvdbId: number | null; imdbId: string | null; market: Market }
+  export interface OfferInput { store: string; listingTitle: string; format: Format; condition: Condition | null; priceMinor: number; currency: string; url: string; coverage: Coverage | null; confidence: Confidence }
   export interface PriceSource { test(): Promise<void>; search(q: TitleQuery): Promise<OfferInput[]> }
   export interface ConfigField { key: string; label: string; secret?: boolean; required?: boolean }
-  export interface PriceSourceDefinition { type: string; label: string; kinds: ('physical'|'digital')[]; configFields: ConfigField[]; create(config: Record<string, string>, http: HttpFetch): PriceSource }
+  export interface PriceSourceDefinition { type: string; label: string; kinds: ('physical'|'digital')[]; supportedCountries: string[] | 'any'; configFields: ConfigField[]; create(config: Record<string, string>, http: HttpFetch): PriceSource }
   ```
 - `registry.ts`: `sourceDefinitions`, `getSourceDefinition(type)` (same error pattern as connectors). Later tasks append to `sourceDefinitions`.
 - `http.ts`: `throttledFetch(inner: HttpFetch, minIntervalMs: number): HttpFetch` serialises calls per host with a minimum gap. Refresh uses 1000 ms per source.
@@ -421,13 +430,15 @@ Web imports server DTO types with `import type` via the tsconfig path alias `@se
   export async function refreshTitlePrices(db: Db, titleId: number, http: HttpFetch, now: Date): Promise<SourceRunResult[]>
   export async function refreshStalePrices(db: Db, http: HttpFetch, now: Date): Promise<number>
   ```
+  - The `TitleQuery.market` comes from `getSettings(db).market`. Sources whose `supportedCountries` excludes `market.country` are skipped and reported as `{ ok: false, error: 'not available in <country>' }` with no DB changes. Offers are stored with their `currency` and `country = market.country`.
   - For each enabled source, `search` runs inside a try block.
   - **On success:** in one transaction, delete that source's offers for the title and insert the new ones. If a new offer has the same `url` as an old offer with `userConfirmed=1`, it keeps the old `coverage` and `userConfirmed`. Then set `lastSuccessAt` and clear `lastError`.
   - **On failure:** leave the old offers and set `lastError`/`lastErrorAt`.
   - Set `titles.pricesFetchedAt = now` afterwards.
   - `refreshStalePrices` refreshes up to `priceRefreshBatch` non-removed titles with `pricesFetchedAt` null or older than `priceStaleDays`, oldest first. It returns the count.
-- **iTunes** (`type: 'itunes'`, label `Apple TV (iTunes)`, kinds `['digital']`, no config):
-  - **Movies:** `GET https://itunes.apple.com/search?term=<title>&media=movie&entity=movie&country=us&limit=25`.
+- **iTunes** (`type: 'itunes'`, label `Apple TV (iTunes)`, kinds `['digital']`, `supportedCountries: 'any'`, no config):
+  - **Movies:** `GET https://itunes.apple.com/search?term=<title>&media=movie&entity=movie&country=<market.country lowercased>&limit=25`.
+  - Use the response's `currency` field for the offer `currency`.
     - Map `trackName`, the year from `releaseDate`, and `trackViewUrl`.
     - `trackHdPrice` → `digital_hd` and `trackPrice` → `digital_sd`. Skip missing or non-positive prices.
     - Coverage is `movie`.
@@ -441,11 +452,12 @@ Web imports server DTO types with `import type` via the tsconfig path alias `@se
 - [ ] **Step 1: Capture fixtures.** Fetch the two iTunes URLs (Dune; Breaking Bad) once and save the responses. These are the only live calls in this task.
 - [ ] **Step 2: Write failing tests:**
   - `titleMatch`: `"The Lord of the Rings: The Return of the King"` matches `"Lord of the Rings - The Return of the King"` as high; `remake with different year is low confidence` (Dune 2021 vs 1984 → `low`); a different title → `null`.
-  - `itunes`: the Dune 2021 query yields high-confidence `digital_hd` offers with `priceCents` as integers. Breaking Bad yields `seasons: [1]`…`[5]` offers.
+  - `itunes`: the Dune 2021 query yields high-confidence `digital_hd` offers with `priceMinor` as integers. Breaking Bad yields `seasons: [1]`…`[5]` offers.
   - `refresh`:
     - `failing source keeps its old offers and others still refresh`: two sources registered as fake definitions, one throwing → the failing source's old offers remain, its `lastError` is set, and the other source's offers are replaced.
     - `confirmed coverage survives refresh` (same url).
     - `refreshStalePrices picks oldest first and respects batch`.
+    - `skips sources that do not support the market`: a fake source with `supportedCountries: ['GB']` and the market set to US → not called, result `ok: false`, old offers untouched.
 - [ ] **Step 3: Run.** Expected: FAIL.
 - [ ] **Step 4: Implement.**
 - [ ] **Step 5: Run.** Expected: PASS.
@@ -465,6 +477,7 @@ Web imports server DTO types with `import type` via the tsconfig path alias `@se
   export interface ParsedListing { format: PhysicalFormat; coverage: Coverage | null; confidence: Confidence }
   export function parseListing(text: string, q: { kind: 'movie'|'series'; title: string; year: number | null }): ParsedListing | null
   ```
+  - All keyword regexes live in one exported `LISTING_KEYWORDS` object keyed by language (`en` only for v1). `parseListing` takes an optional `language = 'en'` parameter, so another language is just a new entry.
   - **Drop the listing (return null)** when the text matches `/poster|case only|no disc|digital code only|cover art only|empty case/i`, or when it has no format.
   - **Format.**
     - `/\b4k\b|uhd/i` → `uhd_bluray`.
@@ -480,10 +493,12 @@ Web imports server DTO types with `import type` via the tsconfig path alias `@se
     - Otherwise `null` with `low` confidence.
     - Confidence is `high` when coverage is non-null and the text has no `/episode|ep\.?\s*\d|lot of|disc \d+ only/i`. Otherwise it is `low`.
 - **eBay** (`type: 'ebay'`, label `eBay`, kinds `['physical']`, config `clientId`, `clientSecret`, both secret and required):
+  - **Markets:** `EBAY_MARKETPLACES: Record<string, string> = { US: 'EBAY_US', GB: 'EBAY_GB', CA: 'EBAY_CA', AU: 'EBAY_AU', DE: 'EBAY_DE' }`. `supportedCountries` = its keys. The domain is `api.ebay.com` for all of these. Category 617 is the US "DVDs & Blu-ray Discs" category; keep category ids in a per-marketplace map too (only US is verified for v1; other entries reuse 617 with a `// TODO verify` comment).
   - **Token:** `POST https://api.ebay.com/identity/v1/oauth2/token` with Basic `clientId:clientSecret` and body `grant_type=client_credentials&scope=https://api.ebay.com/oauth/api_scope`. Cache the token until `expires_in - 60` s.
-  - **Search:** `GET https://api.ebay.com/buy/browse/v1/item_summary/search?q=<title>&category_ids=617&filter=buyingOptions:{FIXED_PRICE},deliveryCountry:US&limit=50` with header `X-EBAY-C-MARKETPLACE-ID: EBAY_US`.
+  - **Search:** `GET https://api.ebay.com/buy/browse/v1/item_summary/search?q=<title>&category_ids=617&filter=buyingOptions:{FIXED_PRICE},deliveryCountry:<market.country>&limit=50` with header `X-EBAY-C-MARKETPLACE-ID: <EBAY_MARKETPLACES[country]>`.
+  - The offer `currency` comes from `price.currency`.
   - **Mapping:**
-    - `priceCents` = `round((price.value + first shippingOptions.shippingCost.value or 0) * 100)`. Shipping is included; that's the builder's call.
+    - `priceMinor` = `round((price.value + first shippingOptions.shippingCost.value or 0) * 100)`. Shipping is included; that's the builder's call.
     - `condition`: `'new'` if the `condition` starts with `New`, else `'used'`.
     - `url` from `itemWebUrl`, `listingTitle` from `title`. Store is `eBay`.
   - `test()` obtains a token.
@@ -497,7 +512,7 @@ Web imports server DTO types with `import type` via the tsconfig path alias `@se
   - `"Dune poster 24x36"` → `null`.
   - `"The Office DVD lot of 5"` → `low`.
 
-  For eBay: the token is requested once across two searches; the price includes shipping (`12.99 + 3.50` → `1649`); the marketplace header is sent.
+  For eBay: the token is requested once across two searches; the price includes shipping (`12.99 + 3.50` → `1649`); the marketplace header is `EBAY_US` for the US market and `EBAY_GB` when the query's market is GB.
 - [ ] **Step 2: Run.** Expected: FAIL.
 - [ ] **Step 3: Implement.** Create the fixtures by hand following eBay's Browse API `item_summary/search` response shape. No live key is needed.
 - [ ] **Step 4: Run.** Expected: PASS.
@@ -512,12 +527,12 @@ Web imports server DTO types with `import type` via the tsconfig path alias `@se
 - Test: `server/test/sources/justwatch.test.ts`; fixtures `server/test/fixtures/justwatch/{search-dune.json,search-breaking-bad.json}`
 
 **Interfaces:**
-- **Source:** `type: 'justwatch'`, label `JustWatch`, kinds `['digital']`, no config. It POSTs GraphQL to `https://apis.justwatch.com/graphql` with country `US`, language `en`.
+- **Source:** `type: 'justwatch'`, label `JustWatch`, kinds `['digital']`, `supportedCountries: 'any'`, no config. It POSTs GraphQL to `https://apis.justwatch.com/graphql` with `country` and `language` taken from `TitleQuery.market` (passed as GraphQL variables, not inlined). The offer `currency` comes from the offer's `currency` field.
 - **Query shape** (verify against justwatch.com network traffic at implementation time; the API is unofficial):
-  - `popularTitles(country: US, first: 5, filter: { searchQuery })`
+  - `popularTitles(country: $country, first: 5, filter: { searchQuery })`
   - Each node returns:
     - `objectType`, plus `content { title originalReleaseYear externalIds { imdbId tmdbId } }`.
-    - `offers(country: US, platform: WEB, filter: { monetizationTypes: [BUY] }) { presentationType retailPriceValue package { clearName } standardWebURL }`.
+    - `offers(country: $country, platform: WEB, filter: { monetizationTypes: [BUY] }) { presentationType retailPriceValue package { clearName } standardWebURL }`.
     - For shows, also `seasons { content { seasonNumber } offers(...same...) }`.
 - **Matching:**
   - Pick the node whose `externalIds.tmdbId` equals `q.tmdbId`, or whose `imdbId` equals `q.imdbId`; that gives `high` confidence.
@@ -531,7 +546,8 @@ Web imports server DTO types with `import type` via the tsconfig path alias `@se
 
 - [ ] **Step 1: Capture fixtures** with one live query each for Dune (2021) and Breaking Bad. If the query shape differs from the one above, adapt to the live schema and note the differences in a comment at the top of `justwatch.ts`.
 - [ ] **Step 2: Write failing tests:**
-  - Dune with `tmdbId` 438631 → high-confidence offers across at least 2 stores, with integer cents.
+  - Dune with `tmdbId` 438631 → high-confidence offers across at least 2 stores, with integer minor units and `currency: 'USD'`.
+  - The request body's variables carry the market's country and language.
   - Breaking Bad → season-coverage offers.
   - A non-200 response rejects with `'JustWatch returned HTTP <status>'`.
 - [ ] **Step 3: Run.** Expected: FAIL.
@@ -599,19 +615,20 @@ Web imports server DTO types with `import type` via the tsconfig path alias `@se
 
 **Interfaces:**
 - `api/client.ts` contains typed fetch helpers for every Task 11 route, e.g. `api.titles.list(q)` and `api.purchases.bulk(body)`. Types come via `import type` from `@server/...`. On non-2xx it throws `Error(body.error ?? statusText)`.
-- `lib/format.ts`: `formatCents(c: number | null): string` (`1649` → `"$16.49"`, `null` → `"No price"`) and `formatLabel(f: Format): string` (`uhd_bluray` → `"4K UHD"`, `bluray` → `"Blu-ray"`, `dvd` → `"DVD"`, `digital_sd` → `"Digital SD"`, `digital_hd` → `"Digital HD"`, `digital_uhd` → `"Digital 4K"`).
+- `lib/format.ts`: `formatMoney(minor: number | null, currency: string, locale?: string): string`. It uses `Intl.NumberFormat(locale, { style: 'currency', currency })` and divides by `10 ** resolvedOptions().maximumFractionDigits`. Examples: `(1649, 'USD', 'en-US')` → `"$16.49"`, `(1649, 'JPY', 'en-US')` → `"¥1,649"`, `(null, 'USD')` → `"No price"`. and `formatLabel(f: Format): string` (`uhd_bluray` → `"4K UHD"`, `bluray` → `"Blu-ray"`, `dvd` → `"DVD"`, `digital_sd` → `"Digital SD"`, `digital_hd` → `"Digital HD"`, `digital_uhd` → `"Digital 4K"`).
 - **Layout:** Mantine `AppShell` with a sidebar like the *arrs. Links: Dashboard `/`, Movies `/movies`, Series `/series`, and Settings (`/settings/connectors`, `/settings/sources`, `/settings/profiles`, `/settings/general`).
 - **Settings pages:**
   - **Connectors:** add or edit (type, name, URL, API key), a Test button with the result, and a "Sync now" button. Shows `lastSyncAt`/`lastError`.
   - **Price sources:** add from types, config fields rendered from `configFields`, an enable toggle, a Test button, and health (`lastSuccessAt`, `lastError` in red).
   - **Profiles:** name plus two selects, physical and digital (each allows "Not wanted"), and a default marker.
   - **General:**
+    - market: country, currency and language. The settings form takes ISO codes, and the currency defaults from the country via a small map with US→USD, GB→GBP, CA→CAD, AU→AUD, DE→EUR. Changing the market hides price sources that don't support it.
     - display mode (Simple / Format-aware), include specials;
     - default offer filters (formats, sources, new/used);
     - auth enable with username/password, and the API key (shown with a copy button);
     - schedules.
 
-- [ ] **Step 1: Scaffold Vite React TS.** Install `react react-dom react-router-dom @mantine/core @mantine/hooks @tanstack/react-query` and dev deps `vitest`. Write the failing tests for `formatCents`/`formatLabel` with the values above.
+- [ ] **Step 1: Scaffold Vite React TS.** Install `react react-dom react-router-dom @mantine/core @mantine/hooks @tanstack/react-query` and dev deps `vitest`. Write the failing tests for `formatMoney`/`formatLabel` with the values above.
 - [ ] **Step 2: Run** `npm -w web test`. Expected: FAIL.
 - [ ] **Step 3: Implement** the format helpers, client, shell and settings pages.
 - [ ] **Step 4: Run** `npm -w web test` (PASS) and `npm -w web run build` (no type errors).
@@ -626,9 +643,9 @@ Web imports server DTO types with `import type` via the tsconfig path alias `@se
 - Test: `web/src/lib/offers.test.ts`
 
 **Interfaces:**
-- `lib/offers.ts`: `filterAndSortOffers(offers: OfferRow[], f: { formats: Format[]; conditions: Condition[]; sourceTypes: string[]; showLowConfidence: boolean }): OfferRow[]`. An empty filter array allows all. Low-confidence unconfirmed offers are hidden unless `showLowConfidence`. Sort by `priceCents` ascending. `OfferRow` is the offer type from the title detail response.
+- `lib/offers.ts`: `filterAndSortOffers(offers: OfferRow[], f: { formats: Format[]; conditions: Condition[]; sourceTypes: string[]; showLowConfidence: boolean }): OfferRow[]`. An empty filter array allows all. Low-confidence unconfirmed offers are hidden unless `showLowConfidence`. Sort by `priceMinor` ascending. `OfferRow` is the offer type from the title detail response.
 - **Library** (`/movies`, `/series`, a single component with a `kind` prop):
-  - Table columns: title, year, state badge, progress (`doneCount/totalCount` for series), cost to go (`formatCents`).
+  - Table columns: title, year, state badge, progress (`doneCount/totalCount` for series), cost to go (`formatMoney`).
   - Search, a state filter, and sorting by title/cost/progress.
   - The state badge follows the display mode. Simple shows "Owned"/"Not owned"/"Partial". Format shows the owned formats plus an "Upgrade" badge for `below_target`.
   - Row checkboxes and a **Mark owned…** action (choose a format) call `purchases.bulk`.
@@ -640,6 +657,7 @@ Web imports server DTO types with `import type` via the tsconfig path alias `@se
   - **Series:** a season accordion showing per-episode owned format. A **Mark season owned** action. An **Extend** button on each season in `partialSeasons`.
   - **Purchases list** with delete.
   - **Manual "Add ownership"** for things bought elsewhere.
+- All money uses `formatMoney(value, currency)`. The currency comes from the response (`summary.currency`, or the offer's/purchase's `currency`), or from `settings.market.currency` for list cost columns.
 - **Dashboard** (`/`): stat cards for % legit, titles at target / total, cost to go legit, titles without price, and spent so far (from `/summary`). Below that, a "Cheapest wins" list: the top 10 titles by lowest non-null cost, from `titles.list({ sort: 'cost', dir: 'asc' })`.
 
 - [ ] **Step 1: Write failing tests:**
@@ -683,5 +701,5 @@ The spec calls for one scraped physical retailer, but it isn't a hard requiremen
 
 - [ ] **Step 1: Probe.** With plain `fetch` and a normal desktop User-Agent, check whether Blu-ray.com search/price pages (e.g. `https://www.blu-ray.com/search/?quicksearch=1&quicksearch_country=US&quicksearch_keyword=dune&section=bluraymovies`) return parseable HTML with prices and no JS challenge. Read the site's robots.txt and respect it. If Blu-ray.com is blocked, try one alternative US disc retailer in the same way.
 - [ ] **Step 2: Decide.**
-  - If a source is viable, implement `server/src/sources/<name>.ts` with cheerio and `parseListing` for format/coverage. Save a fixture, write tests in the Task 9 style (one high-confidence movie offer, one season offer), register it, and commit `feat: <name> scraped price source`.
+  - If a source is viable, implement `server/src/sources/<name>.ts` with cheerio and `parseListing` for format/coverage. Save a fixture, write tests in the Task 9 style (one high-confidence movie offer, one season offer), register it with an explicit `supportedCountries` (e.g. `['US']`), and commit `feat: <name> scraped price source`.
   - If none is viable, write `docs/notes/scraped-source-spike.md` saying what was tried and why it failed, and commit `docs: scraped source spike findings`. v1 then ships with eBay as the only physical source, as the spec allows.
