@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo/legitifiarr-256.png" alt="Legitifiarr logo" width="128" height="128"></p>
+
 # Legitifiarr
 
 A self-hosted, *arr-style app that tracks how much of your Plex library you legitimately own. It reads your Sonarr and Radarr libraries, looks up the cheapest legitimate way to buy each missing title (digital stores, physical editions via eBay, and so on), and shows you what it would cost to make your library "legit".

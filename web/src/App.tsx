@@ -1,4 +1,4 @@
-import { AppShell, Center, Loader, NavLink, Title } from '@mantine/core';
+import { AppShell, Center, Group, Image, Loader, NavLink, Title } from '@mantine/core';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { lazy, Suspense } from 'react';
 
@@ -29,7 +29,10 @@ export function App() {
   return (
     <AppShell header={{ height: 50 }} navbar={{ width: 220, breakpoint: 'sm' }} padding="md">
       <AppShell.Header p="xs">
-        <Title order={3}>Legitifiarr</Title>
+        <Group gap="xs" wrap="nowrap">
+          <Image src="/legitifiarr.svg" alt="" w={30} h={30} />
+          <Title order={3}>Legitifiarr</Title>
+        </Group>
       </AppShell.Header>
       <AppShell.Navbar p="xs">
         {NAV.map((n) => (

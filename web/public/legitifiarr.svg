@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100">
+<title>Legitifiarr</title>
+<defs><clipPath id="hat"><path d="M6 64 C8 58 14 54 22 52 C26 38 38 26 50 26 C62 26 74 38 78 52 C86 54 92 58 94 64 C86 65 78 66 70 66 C66 58 58 55 50 55 C42 55 34 58 30 66 C22 66 14 65 6 64 Z"/></clipPath></defs>
+<rect width="100" height="100" rx="22" fill="#6D4AFF"/>
+<g transform="translate(0,7)">
+<ellipse cx="50" cy="13" rx="25" ry="6.5" fill="none" stroke="#FFC94A" stroke-width="4.5"/>
+<path d="M6 64 C8 58 14 54 22 52 C26 38 38 26 50 26 C62 26 74 38 78 52 C86 54 92 58 94 64 C86 65 78 66 70 66 C66 58 58 55 50 55 C42 55 34 58 30 66 C22 66 14 65 6 64 Z" fill="#17151F"/>
+<path d="M6 64 C8 58 14 54 22 52 C26 38 38 26 50 26 C62 26 74 38 78 52 C86 54 92 58 94 64" clip-path="url(#hat)" fill="none" stroke="#FFC94A" stroke-width="7.0" stroke-linejoin="round"/>
+</g>
+</svg>
