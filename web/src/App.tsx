@@ -1,11 +1,12 @@
 import { AppShell, NavLink, Title } from '@mantine/core';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Dashboard } from './pages/Dashboard';
+import { Library } from './pages/Library';
+import { TitleDetail } from './pages/TitleDetail';
 import { Connectors } from './pages/settings/Connectors';
 import { General } from './pages/settings/General';
 import { PriceSources } from './pages/settings/PriceSources';
 import { Profiles } from './pages/settings/Profiles';
-
-const Placeholder = ({ title }: { title: string }) => <Title order={2}>{title}</Title>;
 
 const NAV: { label: string; to: string }[] = [
   { label: 'Dashboard', to: '/' },
@@ -39,10 +40,10 @@ export function App() {
       </AppShell.Navbar>
       <AppShell.Main>
         <Routes>
-          <Route path="/" element={<Placeholder title="Dashboard" />} />
-          <Route path="/movies" element={<Placeholder title="Movies" />} />
-          <Route path="/series" element={<Placeholder title="Series" />} />
-          <Route path="/titles/:id" element={<Placeholder title="Title" />} />
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/movies" element={<Library key="movie" kind="movie" />} />
+          <Route path="/series" element={<Library key="series" kind="series" />} />
+          <Route path="/titles/:id" element={<TitleDetail />} />
           <Route path="/settings" element={<Navigate to="/settings/connectors" replace />} />
           <Route path="/settings/connectors" element={<Connectors />} />
           <Route path="/settings/sources" element={<PriceSources />} />

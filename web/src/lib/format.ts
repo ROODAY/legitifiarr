@@ -19,3 +19,8 @@ export const FORMAT_LABELS: Record<Format, string> = {
 export function formatLabel(f: Format): string {
   return FORMAT_LABELS[f];
 }
+
+/** Number of minor-unit digits for a currency (2 for USD, 0 for JPY). */
+export function minorUnitDigits(currency: string): number {
+  return new Intl.NumberFormat(undefined, { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
+}
