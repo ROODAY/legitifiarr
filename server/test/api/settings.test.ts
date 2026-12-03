@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { buildApp } from '../../src/app.js';
+import { openDb } from '../../src/db/db.js';
 import { getSettings } from '../../src/settings.js';
 import { verifyPassword } from '../../src/auth.js';
 import { titles } from '../../src/db/schema.js';
@@ -57,5 +59,20 @@ describe('settings api', () => {
     expect((await app.inject({ method: 'GET', url: '/api/v1/settings' })).json().authEnabled).toBe(false);
     const ok = await put({ authEnabled: true, authUsername: 'me', authPassword: 'pw' });
     expect(ok.statusCode).toBe(200);
+  });
+
+  it('calls onSettingsChanged only when a cron changes', async () => {
+    const db = openDb(':memory:');
+    const onSettingsChanged = vi.fn();
+    const app = buildApp({ db, http: (async () => new Response('{}')) as typeof fetch, onSettingsChanged });
+    const put = (payload: object) => app.inject({ method: 'PUT', url: '/api/v1/settings', payload });
+    await put({ priceStaleDays: 3 });
+    expect(onSettingsChanged).not.toHaveBeenCalled();
+    await put({ librarySyncCron: '0 3 * * *' });
+    expect(onSettingsChanged).toHaveBeenCalledTimes(1);
+    await put({ librarySyncCron: '0 3 * * *' });
+    expect(onSettingsChanged).toHaveBeenCalledTimes(1);
+    await put({ priceRefreshCron: '30 * * * *' });
+    expect(onSettingsChanged).toHaveBeenCalledTimes(2);
   });
 });

@@ -5,13 +5,8 @@ import { syncAll } from '../library/sync.js';
 import { getSettings } from '../settings.js';
 import { refreshStalePrices } from '../sources/refresh.js';
 
-/**
- * Crons are read from settings once, at start. Changing them in the UI takes
- * effect after a restart.
- */
-export function startScheduler(db: Db, http: HttpFetch): { stop(): void } {
-  const { librarySyncCron, priceRefreshCron } = getSettings(db);
-
+/** Crons are read from settings at start; reload() re-reads them (call after they change in the UI). */
+export function startScheduler(db: Db, http: HttpFetch): { stop(): void; reload(): void } {
   const job = (name: string, pattern: string, run: () => Promise<unknown>): Cron | null => {
     try {
       return new Cron(pattern, { protect: true }, async () => {
@@ -27,13 +22,19 @@ export function startScheduler(db: Db, http: HttpFetch): { stop(): void } {
     }
   };
 
-  const jobs = [
-    job('library sync', librarySyncCron, () => syncAll(db, http)),
-    job('price refresh', priceRefreshCron, () => refreshStalePrices(db, http, new Date())),
-  ];
-  return {
-    stop() {
-      for (const j of jobs) j?.stop();
-    },
+  let jobs: (Cron | null)[] = [];
+  const stop = () => {
+    for (const j of jobs) j?.stop();
+    jobs = [];
   };
+  const reload = () => {
+    stop();
+    const { librarySyncCron, priceRefreshCron } = getSettings(db);
+    jobs = [
+      job('library sync', librarySyncCron, () => syncAll(db, http)),
+      job('price refresh', priceRefreshCron, () => refreshStalePrices(db, http, new Date())),
+    ];
+  };
+  reload();
+  return { stop, reload };
 }

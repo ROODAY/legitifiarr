@@ -19,6 +19,8 @@ export interface AppDeps {
   now?: () => Date;
   webDist?: string;
   logger?: boolean;
+  /** Called after a settings change that affects the schedulers (cron expressions). */
+  onSettingsChanged?: () => void;
 }
 
 export function buildApp(deps: AppDeps): FastifyInstance {
@@ -44,7 +46,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       registerConnectors(api, db, http);
       registerSources(api, db, http);
       registerProfiles(api, db);
-      registerSettings(api, db);
+      registerSettings(api, db, deps.onSettingsChanged);
       registerTitles(api, db, http, now);
       registerPurchases(api, db);
       registerOffers(api, db);

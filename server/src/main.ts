@@ -10,19 +10,21 @@ const { configDir, port } = loadConfig();
 mkdirSync(configDir, { recursive: true });
 const db = openDb(join(configDir, 'legitifiarr.db'));
 
+let scheduler: ReturnType<typeof startScheduler> | undefined;
 const app = buildApp({
   db,
   http: fetch,
   webDist: fileURLToPath(new URL('../../web/dist', import.meta.url)),
   logger: true,
+  onSettingsChanged: () => scheduler?.reload(),
 });
-const scheduler = startScheduler(db, fetch);
+scheduler = startScheduler(db, fetch);
 
 let closing = false;
 async function shutdown(): Promise<void> {
   if (closing) return;
   closing = true;
-  scheduler.stop();
+  scheduler?.stop();
   await app.close();
   (db as unknown as { $client: { close(): void } }).$client.close();
   process.exit(0);

@@ -44,7 +44,7 @@ function publicSettings(s: AppSettings): Omit<AppSettings, 'authPasswordHash'> {
   return rest;
 }
 
-export function registerSettings(app: FastifyInstance, db: Db): void {
+export function registerSettings(app: FastifyInstance, db: Db, onCronChanged?: () => void): void {
   app.get('/settings', async () => publicSettings(getSettings(db)));
 
   app.put('/settings', async (req) => {
@@ -61,6 +61,9 @@ export function registerSettings(app: FastifyInstance, db: Db): void {
     const m = updated.market;
     if (m.country !== before.country || m.currency !== before.currency || m.language !== before.language) {
       db.update(titles).set({ pricesFetchedAt: null }).run();
+    }
+    if (updated.librarySyncCron !== current.librarySyncCron || updated.priceRefreshCron !== current.priceRefreshCron) {
+      onCronChanged?.();
     }
     return publicSettings(updated);
   });
