@@ -12,6 +12,7 @@ export interface OfferForStatus {
   condition: Condition | null;
   priceMinor: number;
   currency: string;
+  country: string;
   coverage: Coverage | null;
   confidence: Confidence;
   userConfirmed: boolean;
@@ -36,6 +37,8 @@ export interface TitleStatusInput {
   filters: OfferFilters;
   /** Active market currency. */
   currency: string;
+  /** Active market country; offers fetched for another country are ineligible. */
+  country: string;
 }
 
 export interface TitleStatus {
@@ -53,10 +56,11 @@ export function isOfferEligible(
   mode: DisplayMode,
   filters: OfferFilters,
   currency: string,
+  country: string,
 ): boolean {
   if (o.coverage === null) return false;
   if (o.confidence !== 'high' && !o.userConfirmed) return false;
-  if (o.currency !== currency) return false;
+  if (o.currency !== currency || o.country !== country) return false;
   if (filters.formats?.length && !filters.formats.includes(o.format)) return false;
   if (filters.sourceTypes?.length && !filters.sourceTypes.includes(o.sourceType)) return false;
   if (filters.conditions?.length && o.condition !== null && !filters.conditions.includes(o.condition)) return false;
@@ -65,7 +69,7 @@ export function isOfferEligible(
 }
 
 export function computeTitleStatus(input: TitleStatusInput): TitleStatus {
-  const { kind, episodes, owned, profile, mode, offers, filters, currency } = input;
+  const { kind, episodes, owned, profile, mode, offers, filters, currency, country } = input;
   const countable = episodes.filter((e) => isCountable(e, { includeSpecials: input.includeSpecials, now: input.now }));
   const units = kind === 'movie' ? [MOVIE_UNIT] : countable.map((e) => e.id);
 
@@ -107,7 +111,7 @@ export function computeTitleStatus(input: TitleStatusInput): TitleStatus {
   let suggestedOfferIds: number[] = [];
   if (needed.length > 0) {
     const options: CoverOption[] = offers.flatMap((o) =>
-      o.coverage !== null && isOfferEligible(o, profile, mode, filters, currency)
+      o.coverage !== null && isOfferEligible(o, profile, mode, filters, currency, country)
         ? [{ offerId: o.id, priceMinor: o.priceMinor, unitIds: resolveCoverage(o.coverage, episodes) }]
         : [],
     );

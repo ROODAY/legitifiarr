@@ -6,7 +6,7 @@ const profile: Profile = { id: 1, name: 'Physical Blu-ray', physicalMin: 'bluray
 
 function offer(p: Partial<OfferForStatus> & { id: number }): OfferForStatus {
   return {
-    sourceType: 'ebay', format: 'bluray', condition: 'new', priceMinor: 1000, currency: 'USD',
+    sourceType: 'ebay', format: 'bluray', condition: 'new', priceMinor: 1000, currency: 'USD', country: 'US',
     coverage: { kind: 'movie' }, confidence: 'high', userConfirmed: false, ...p,
   };
 }
@@ -14,7 +14,7 @@ function offer(p: Partial<OfferForStatus> & { id: number }): OfferForStatus {
 function movie(over: Partial<TitleStatusInput>): TitleStatusInput {
   return {
     kind: 'movie', episodes: [], owned: [], profile, mode: 'format', includeSpecials: false,
-    now: new Date('2026-01-01'), offers: [], filters: {}, currency: 'USD', ...over,
+    now: new Date('2026-01-01'), offers: [], filters: {}, currency: 'USD', country: 'US', ...over,
   };
 }
 
@@ -91,6 +91,11 @@ describe('computeTitleStatus', () => {
   it('ignores offers in another currency', () => {
     const o = [offer({ id: 1, currency: 'GBP', priceMinor: 100 }), offer({ id: 2, priceMinor: 900 })];
     expect(computeTitleStatus(movie({ offers: o })).costToGoMinor).toBe(900);
+  });
+
+  it('ignores offers from another country even with the same currency', () => {
+    const o = [offer({ id: 1, currency: 'EUR', country: 'DE', priceMinor: 100 }), offer({ id: 2, currency: 'EUR', country: 'FR', priceMinor: 900 })];
+    expect(computeTitleStatus(movie({ offers: o, currency: 'EUR', country: 'FR' })).costToGoMinor).toBe(900);
   });
 
   it('series with no countable episodes is at_target', () => {

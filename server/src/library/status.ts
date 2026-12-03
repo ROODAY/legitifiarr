@@ -84,7 +84,7 @@ function computeStatuses(db: Db, rows: TitleRow[], now: Date): Map<number, Title
     db
       .select({
         titleId: offers.titleId, id: offers.id, sourceType: priceSources.type, format: offers.format,
-        condition: offers.condition, priceMinor: offers.priceMinor, currency: offers.currency,
+        condition: offers.condition, priceMinor: offers.priceMinor, currency: offers.currency, country: offers.country,
         coverage: offers.coverage, confidence: offers.confidence, userConfirmed: offers.userConfirmed,
       })
       .from(offers)
@@ -111,6 +111,7 @@ function computeStatuses(db: Db, rows: TitleRow[], now: Date): Map<number, Title
       condition: o.condition as Condition | null,
       priceMinor: o.priceMinor,
       currency: o.currency,
+      country: o.country,
       coverage: o.coverage as Coverage | null,
       confidence: o.confidence as Confidence,
       userConfirmed: o.userConfirmed,
@@ -126,6 +127,7 @@ function computeStatuses(db: Db, rows: TitleRow[], now: Date): Map<number, Title
       offers: offerList,
       filters: settings.offerFilters,
       currency: settings.market.currency,
+      country: settings.market.country,
     });
     const ownedSet = new Set(owned.map((o) => o.format));
     out.set(t.id, { ...status, profileId: profileRow.id, ownedFormats: FORMATS.filter((f) => ownedSet.has(f)) });

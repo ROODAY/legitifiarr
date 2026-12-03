@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { getSettings } from '../../src/settings.js';
 import { verifyPassword } from '../../src/auth.js';
-import { makeApp } from './helpers.js';
+import { titles } from '../../src/db/schema.js';
+import { makeApp, seedLibrary } from './helpers.js';
 
 describe('settings api', () => {
   it('never leaks authPasswordHash', async () => {
@@ -30,5 +31,18 @@ describe('settings api', () => {
     expect(ok.json().priceStaleDays).toBe(3);
     const badCron = await app.inject({ method: 'PUT', url: '/api/v1/settings', payload: { librarySyncCron: 'nonsense' } });
     expect(badCron.statusCode).toBe(400);
+  });
+
+  it('market change clears pricesFetchedAt on all titles; other changes do not', async () => {
+    const { app, db } = makeApp();
+    seedLibrary(db);
+    db.update(titles).set({ pricesFetchedAt: '2026-12-01T00:00:00Z' }).run();
+    await app.inject({ method: 'PUT', url: '/api/v1/settings', payload: { priceStaleDays: 3 } });
+    expect(db.select().from(titles).all().every((t) => t.pricesFetchedAt !== null)).toBe(true);
+    const res = await app.inject({
+      method: 'PUT', url: '/api/v1/settings', payload: { market: { country: 'DE', currency: 'USD', language: 'en' } },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(db.select().from(titles).all().every((t) => t.pricesFetchedAt === null)).toBe(true);
   });
 });

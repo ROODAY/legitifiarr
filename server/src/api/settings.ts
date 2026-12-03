@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { hashPassword } from '../auth.js';
 import type { Db } from '../db/db.js';
 import { FORMATS } from '../domain/types.js';
+import { titles } from '../db/schema.js';
 import { getSettings, updateSettings, type AppSettings } from '../settings.js';
 import { parse } from './util.js';
 
@@ -50,6 +51,12 @@ export function registerSettings(app: FastifyInstance, db: Db): void {
     const { authPassword, ...rest } = parse(updateSchema, req.body);
     const patch = { ...rest } as Partial<AppSettings>;
     if (authPassword !== undefined) patch.authPasswordHash = hashPassword(authPassword);
-    return publicSettings(updateSettings(db, patch));
+    const before = getSettings(db).market;
+    const updated = updateSettings(db, patch);
+    const m = updated.market;
+    if (m.country !== before.country || m.currency !== before.currency || m.language !== before.language) {
+      db.update(titles).set({ pricesFetchedAt: null }).run();
+    }
+    return publicSettings(updated);
   });
 }
