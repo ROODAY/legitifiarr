@@ -1,12 +1,15 @@
-import { AppShell, NavLink, Title } from '@mantine/core';
+import { AppShell, Center, Loader, NavLink, Title } from '@mantine/core';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { Dashboard } from './pages/Dashboard';
-import { Library } from './pages/Library';
-import { TitleDetail } from './pages/TitleDetail';
-import { Connectors } from './pages/settings/Connectors';
-import { General } from './pages/settings/General';
-import { PriceSources } from './pages/settings/PriceSources';
-import { Profiles } from './pages/settings/Profiles';
+import { lazy, Suspense } from 'react';
+
+// Pages load on demand so the first bundle stays small.
+const Dashboard = lazy(() => import('./pages/Dashboard').then((m) => ({ default: m.Dashboard })));
+const Library = lazy(() => import('./pages/Library').then((m) => ({ default: m.Library })));
+const TitleDetail = lazy(() => import('./pages/TitleDetail').then((m) => ({ default: m.TitleDetail })));
+const Connectors = lazy(() => import('./pages/settings/Connectors').then((m) => ({ default: m.Connectors })));
+const General = lazy(() => import('./pages/settings/General').then((m) => ({ default: m.General })));
+const PriceSources = lazy(() => import('./pages/settings/PriceSources').then((m) => ({ default: m.PriceSources })));
+const Profiles = lazy(() => import('./pages/settings/Profiles').then((m) => ({ default: m.Profiles })));
 
 const NAV: { label: string; to: string }[] = [
   { label: 'Dashboard', to: '/' },
@@ -39,6 +42,7 @@ export function App() {
         </NavLink>
       </AppShell.Navbar>
       <AppShell.Main>
+        <Suspense fallback={<Center p="xl"><Loader /></Center>}>
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/movies" element={<Library key="movie" kind="movie" />} />
@@ -50,6 +54,7 @@ export function App() {
           <Route path="/settings/profiles" element={<Profiles />} />
           <Route path="/settings/general" element={<General />} />
         </Routes>
+        </Suspense>
       </AppShell.Main>
     </AppShell>
   );
