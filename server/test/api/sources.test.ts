@@ -38,5 +38,7 @@ describe('price sources api', () => {
     expect(res.json().ok).toBe(false);
     const types = (await app.inject({ method: 'GET', url: '/api/v1/price-source-types' })).json();
     expect(types.find((t: { type: string }) => t.type === 'ebay').configFields).toHaveLength(2);
+    expect(types.find((t: { type: string }) => t.type === 'itunes').supportedCountries).toBe('any');
+    expect(types.find((t: { type: string }) => t.type === 'ebay').supportedCountries).toContain('US');
   });
 });

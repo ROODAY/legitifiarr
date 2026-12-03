@@ -52,7 +52,9 @@ export function registerSources(app: FastifyInstance, db: Db, http: HttpFetch): 
   };
 
   app.get('/price-source-types', async () =>
-    sourceDefinitions.map(({ type, label, kinds, configFields }) => ({ type, label, kinds, configFields })),
+    sourceDefinitions.map(({ type, label, kinds, supportedCountries, configFields }) => ({
+      type, label, kinds, supportedCountries, configFields,
+    })),
   );
 
   app.get('/price-sources', async () => db.select().from(priceSources).all().map(mask));
