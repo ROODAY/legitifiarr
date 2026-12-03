@@ -31,7 +31,13 @@ export function createPurchase(db: Db, input: PurchaseInput): number {
 
   let episodeIds: number[] = [];
   if (title.kind === 'series') {
-    if (input.episodeIds) episodeIds = input.episodeIds;
+    if (input.episodeIds) {
+      const valid = new Set(activeEpisodes(db, input.titleId).map((e) => e.id));
+      for (const id of input.episodeIds) {
+        if (!valid.has(id)) throw new Error(`episode ${id} does not belong to title ${input.titleId}`);
+      }
+      episodeIds = input.episodeIds;
+    }
     else if (input.coverage) episodeIds = resolveCoverage(input.coverage, activeEpisodes(db, input.titleId));
     else throw new Error('series purchase needs coverage or episodeIds');
   }

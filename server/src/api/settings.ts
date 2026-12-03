@@ -1,0 +1,55 @@
+import { Cron } from 'croner';
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { hashPassword } from '../auth.js';
+import type { Db } from '../db/db.js';
+import { FORMATS } from '../domain/types.js';
+import { getSettings, updateSettings, type AppSettings } from '../settings.js';
+import { parse } from './util.js';
+
+const cron = z.string().refine((v) => {
+  try {
+    new Cron(v, { paused: true });
+    return true;
+  } catch {
+    return false;
+  }
+}, 'invalid cron expression');
+
+const updateSchema = z.object({
+  market: z.object({
+    country: z.string().regex(/^[A-Z]{2}$/, 'must be a 2-letter uppercase country code'),
+    currency: z.string().regex(/^[A-Z]{3}$/, 'must be a 3-letter uppercase currency code'),
+    language: z.string().regex(/^[a-z]{2}$/, 'must be a 2-letter lowercase language code'),
+  }),
+  displayMode: z.enum(['simple', 'format']),
+  includeSpecials: z.boolean(),
+  offerFilters: z.object({
+    formats: z.array(z.enum(FORMATS as [string, ...string[]])).optional(),
+    sourceTypes: z.array(z.string()).optional(),
+    conditions: z.array(z.enum(['new', 'used'])).optional(),
+  }),
+  authEnabled: z.boolean(),
+  authUsername: z.string().min(1).nullable(),
+  authPassword: z.string().min(1),
+  librarySyncCron: cron,
+  priceRefreshCron: cron,
+  priceStaleDays: z.number().int().positive(),
+  priceRefreshBatch: z.number().int().positive(),
+}).partial();
+
+function publicSettings(s: AppSettings): Omit<AppSettings, 'authPasswordHash'> {
+  const { authPasswordHash: _hash, ...rest } = s;
+  return rest;
+}
+
+export function registerSettings(app: FastifyInstance, db: Db): void {
+  app.get('/settings', async () => publicSettings(getSettings(db)));
+
+  app.put('/settings', async (req) => {
+    const { authPassword, ...rest } = parse(updateSchema, req.body);
+    const patch = { ...rest } as Partial<AppSettings>;
+    if (authPassword !== undefined) patch.authPasswordHash = hashPassword(authPassword);
+    return publicSettings(updateSettings(db, patch));
+  });
+}

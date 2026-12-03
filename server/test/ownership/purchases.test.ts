@@ -38,6 +38,12 @@ describe('purchases', () => {
     expect(() => createPurchase(db, { titleId, format: 'dvd' })).toThrow('series purchase needs coverage or episodeIds');
   });
 
+  it('createPurchase rejects episodeIds that do not belong to the title', () => {
+    const { db, titleId } = setup();
+    expect(() => createPurchase(db, { titleId, format: 'dvd', episodeIds: [9999] }))
+      .toThrow(`episode 9999 does not belong to title ${titleId}`);
+  });
+
   it('bulkMarkOwned marks whole series', () => {
     const { db, titleId } = setup();
     const [id] = bulkMarkOwned(db, { titleIds: [titleId], format: 'bluray' });
