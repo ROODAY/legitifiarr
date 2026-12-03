@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { api } from '../../api/client';
 import type { PriceSource, PriceSourceType } from '../../api/types';
 import { useApiMutation } from '../../lib/mutate';
+import { confirmDelete } from '../../lib/confirm';
 
 const KEY = ['price-sources'];
 
@@ -101,7 +102,7 @@ export function PriceSources() {
                   <Group gap="xs" wrap="nowrap">
                     <Button size="xs" variant="default" loading={test.isPending && test.variables?.id === s.id} onClick={() => test.mutate(s)}>Test</Button>
                     <Button size="xs" variant="default" onClick={() => { setEditing(s); setOpen(true); }}>Edit</Button>
-                    <Button size="xs" color="red" variant="light" onClick={() => { if (window.confirm(`Delete ${s.name}?`)) remove.mutate(s); }}>Delete</Button>
+                    <Button size="xs" color="red" variant="light" onClick={() => confirmDelete(s.name, () => remove.mutate(s))}>Delete</Button>
                   </Group>
                 </Table.Td>
               </Table.Tr>

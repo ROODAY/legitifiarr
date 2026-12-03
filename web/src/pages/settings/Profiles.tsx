@@ -6,6 +6,7 @@ import { api } from '../../api/client';
 import type { Profile, ProfileInput } from '../../api/types';
 import { formatLabel } from '../../lib/format';
 import { useApiMutation } from '../../lib/mutate';
+import { confirmDelete } from '../../lib/confirm';
 
 const KEY = ['profiles'];
 const NONE = 'none';
@@ -78,7 +79,7 @@ export function Profiles() {
               <Table.Td>
                 <Group gap="xs" wrap="nowrap">
                   <Button size="xs" variant="default" onClick={() => { setEditing(p); setOpen(true); }}>Edit</Button>
-                  <Button size="xs" color="red" variant="light" disabled={p.isDefault} onClick={() => { if (window.confirm(`Delete ${p.name}?`)) remove.mutate(p); }}>Delete</Button>
+                  <Button size="xs" color="red" variant="light" disabled={p.isDefault} onClick={() => confirmDelete(p.name, () => remove.mutate(p))}>Delete</Button>
                 </Group>
               </Table.Td>
             </Table.Tr>

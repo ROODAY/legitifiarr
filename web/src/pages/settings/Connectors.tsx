@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { api } from '../../api/client';
 import type { Connector } from '../../api/types';
 import { useApiMutation } from '../../lib/mutate';
+import { confirmDelete } from '../../lib/confirm';
 
 const KEY = ['connectors'];
 
@@ -89,7 +90,7 @@ export function Connectors() {
                   <Group gap="xs" wrap="nowrap">
                     <Button size="xs" variant="default" loading={test.isPending && test.variables?.id === c.id} onClick={() => test.mutate(c)}>Test</Button>
                     <Button size="xs" variant="default" onClick={() => { setEditing(c); setOpen(true); }}>Edit</Button>
-                    <Button size="xs" color="red" variant="light" onClick={() => { if (window.confirm(`Delete ${c.name}?`)) remove.mutate(c); }}>Delete</Button>
+                    <Button size="xs" color="red" variant="light" onClick={() => confirmDelete(c.name, () => remove.mutate(c))}>Delete</Button>
                   </Group>
                 </Table.Td>
               </Table.Tr>
