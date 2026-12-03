@@ -3,5 +3,8 @@
   "private": true,
   "workspaces": ["server", "web"],
   "engines": { "node": ">=22" },
-  "scripts": { "test": "npm -w server test && npm -w web test" }
+  "scripts": {
+    "build": "npm -w web run build && npm -w server run build",
+    "test": "npm -w server test && npm -w web test"
+  }
 }
