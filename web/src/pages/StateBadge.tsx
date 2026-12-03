@@ -10,7 +10,12 @@ const SIMPLE: Record<TitleState, { label: string; color: string }> = {
 };
 
 /** Simple mode: Owned / Not owned / Partial. Format mode: owned format badges plus Upgrade for below_target. */
-export function StateBadge({ state, mode, ownedFormats = [] }: { state: TitleState; mode: 'simple' | 'format'; ownedFormats?: Format[] }) {
+export function StateBadge({ state, mode, ownedFormats = [], nothingAired = false }: {
+  state: TitleState; mode: 'simple' | 'format'; ownedFormats?: Format[];
+  /** Series with no aired (countable) episodes yet: not really "Owned". */
+  nothingAired?: boolean;
+}) {
+  if (nothingAired) return <Badge color="gray" variant="light">Nothing aired yet</Badge>;
   if (mode === 'simple') {
     const s = SIMPLE[state];
     return <Badge color={s.color} variant="light">{s.label}</Badge>;

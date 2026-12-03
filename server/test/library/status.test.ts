@@ -30,6 +30,20 @@ function addOffer(db: Db, titleId: number, priceMinor: number): void {
 }
 
 describe('status and summary', () => {
+  it('summary excludes series with nothing aired yet', () => {
+    const db = setup();
+    syncConnector(db, 1, [
+      { kind: 'movie', arrId: 1, title: 'Alpha', year: 2000, tmdbId: 1, imdbId: null },
+      {
+        kind: 'series', arrId: 9, title: 'Future', year: 2030, tvdbId: 9, tmdbId: null, imdbId: null,
+        episodes: [{ season: 1, episode: 1, name: 'Pilot', airDate: '2030-01-01' }],
+      },
+    ]);
+    const s = getSummary(db, NOW);
+    expect(s).toMatchObject({ titleCount: 1, atTargetCount: 0 });
+    expect(listTitles(db, {}, NOW).some((i) => i.title === 'Future')).toBe(true);
+  });
+
   it('offers from disabled price sources do not count', () => {
     const db = setup();
     addOffer(db, idOf(db, 'Alpha'), 1000);

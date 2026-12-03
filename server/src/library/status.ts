@@ -183,7 +183,8 @@ export function listTitles(db: Db, q: TitleQueryParams, now: Date): TitleListIte
 
 export function getSummary(db: Db, now: Date): LibrarySummary {
   const { currency } = getSettings(db).market;
-  const items = listTitles(db, {}, now);
+  // Series with nothing aired yet are not "owned"; keep them out of the headline numbers.
+  const items = listTitles(db, {}, now).filter((i) => !(i.kind === 'series' && i.totalCount === 0));
   const atTargetCount = items.filter((i) => i.state === 'at_target').length;
   const costs = items.map((i) => i.costToGoMinor);
   const spentMinor = db

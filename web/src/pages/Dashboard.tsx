@@ -41,7 +41,7 @@ export function Dashboard() {
           {top.map((t) => (
             <Table.Tr key={t.id}>
               <Table.Td><Anchor component={Link} to={`/titles/${t.id}`}>{t.title}</Anchor> {t.year && <Text span c="dimmed">({t.year})</Text>}</Table.Td>
-              <Table.Td><StateBadge state={t.state} mode={mode} ownedFormats={t.ownedFormats} /></Table.Td>
+              <Table.Td><StateBadge state={t.state} mode={mode} nothingAired={t.kind === 'series' && t.totalCount === 0} ownedFormats={t.ownedFormats} /></Table.Td>
               <Table.Td ta="right">{formatMoney(t.costToGoMinor, s?.currency ?? settings.data?.market.currency ?? 'USD')}</Table.Td>
             </Table.Tr>
           ))}
