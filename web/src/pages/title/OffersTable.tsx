@@ -14,9 +14,9 @@ function describeCoverage(o: Offer): string {
   return `S${c.season}E${c.episode}`;
 }
 
-export function OffersTable({ offers, sources, defaults, kind, onBought, onEditCoverage }: {
+export function OffersTable({ offers, sources, defaults, kind, onBought, onEditCoverage, onConfirm }: {
   offers: Offer[]; sources: PriceSource[]; defaults: Settings['offerFilters']; kind: 'movie' | 'series';
-  onBought: (o: Offer) => void; onEditCoverage: (o: Offer) => void;
+  onBought: (o: Offer) => void; onEditCoverage: (o: Offer) => void; onConfirm: (o: Offer) => void;
 }) {
   const [formats, setFormats] = useState<string[]>(defaults.formats ?? []);
   const [conditions, setConditions] = useState<string[]>(defaults.conditions ?? []);
@@ -72,7 +72,10 @@ export function OffersTable({ offers, sources, defaults, kind, onBought, onEditC
                 <Table.Td>
                   <Group gap="xs" wrap="nowrap">
                     <Button size="compact-xs" onClick={() => onBought(o)}>Bought</Button>
-                    {kind === 'series' && o.confidence === 'low' && (
+                    {kind === 'movie' && o.confidence === 'low' && !o.userConfirmed && (
+                      <Button size="compact-xs" variant="default" onClick={() => onConfirm(o)}>Confirm</Button>
+                    )}
+                    {kind === 'series' && (
                       <Button size="compact-xs" variant="default" onClick={() => onEditCoverage(o)}>Edit coverage</Button>
                     )}
                   </Group>

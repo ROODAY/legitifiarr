@@ -41,6 +41,11 @@ export function TitleDetail() {
     all,
     () => setCoverageOffer(null),
   );
+  // Movie offers: confirm as-is; a null coverage becomes the whole movie.
+  const confirm = useApiMutation(
+    (o: Offer) => api.offers.patch(o.id, { userConfirmed: true, ...(o.coverage === null ? { coverage: { kind: 'movie' as const } } : {}) }),
+    all,
+  );
   const remove = useApiMutation(api.purchases.remove, all);
   const extend = useApiMutation((season: number) => api.titles.extendSeason(id, season), all);
 
@@ -59,7 +64,7 @@ export function TitleDetail() {
       <Group justify="space-between">
         <Group>
           <Title order={2}>{title.title}{title.year ? ` (${title.year})` : ''}</Title>
-          <StateBadge state={status.state} mode={mode} ownedFormats={FORMATS.filter((f) => purchases.some((p) => p.format === f && (kind === 'movie' || p.episodeIds.length > 0)))} />
+          <StateBadge state={status.state} mode={mode} nothingAired={kind === 'series' && status.totalCount === 0} ownedFormats={FORMATS.filter((f) => purchases.some((p) => p.format === f && (kind === 'movie' || p.episodeIds.length > 0)))} />
           {kind === 'series' && <Badge variant="outline">{status.doneCount}/{status.totalCount}</Badge>}
           {title.removedFromArr && <Badge color="gray" variant="outline">removed</Badge>}
         </Group>
@@ -93,13 +98,14 @@ export function TitleDetail() {
 
       <Title order={3}>Offers</Title>
       <OffersTable
-        key={`${id}-${settings.dataUpdatedAt}`}
+        key={id}
         offers={offers}
         sources={sources.data ?? []}
         defaults={settings.data.offerFilters}
         kind={kind}
         onBought={setBoughtOffer}
         onEditCoverage={setCoverageOffer}
+        onConfirm={confirm.mutate}
       />
 
       {kind === 'series' && (
