@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { openDb, type Db } from '../../src/db/db.js';
+import { connectors, offers, priceSources, titles } from '../../src/db/schema.js';
+import { syncConnector } from '../../src/library/sync.js';
+import { getSummary, listTitles } from '../../src/library/status.js';
+import { createPurchase } from '../../src/ownership/purchases.js';
+
+const NOW = new Date('2026-12-03T00:00:00Z');
+
+function setup(): Db {
+  const db = openDb(':memory:');
+  db.insert(connectors).values({ type: 'radarr', name: 'c', url: 'http://c', apiKey: 'k' }).run();
+  db.insert(priceSources).values({ type: 'test', name: 's', enabled: true, config: {} }).run();
+  syncConnector(db, 1, [
+    { kind: 'movie', arrId: 1, title: 'Alpha', year: 2000, tmdbId: 1, imdbId: null },
+    { kind: 'movie', arrId: 2, title: 'Beta', year: 2001, tmdbId: 2, imdbId: null },
+    { kind: 'movie', arrId: 3, title: 'Gamma', year: 2002, tmdbId: 3, imdbId: null },
+  ]);
+  return db;
+}
+
+const idOf = (db: Db, name: string) => db.select().from(titles).all().find((t) => t.title === name)!.id;
+
+function addOffer(db: Db, titleId: number, priceMinor: number): void {
+  db.insert(offers).values({
+    titleId, priceSourceId: 1, store: 'S', listingTitle: 'L', format: 'bluray', condition: 'new',
+    priceMinor, currency: 'USD', country: 'US', url: 'http://x', coverage: { kind: 'movie' },
+    confidence: 'high', fetchedAt: '2026-12-01',
+  }).run();
+}
+
+describe('status and summary', () => {
+  it('summary counts titles without price', () => {
+    const db = openDb(':memory:');
+    db.insert(connectors).values({ type: 'radarr', name: 'c', url: 'http://c', apiKey: 'k' }).run();
+    db.insert(priceSources).values({ type: 'test', name: 's', enabled: true, config: {} }).run();
+    syncConnector(db, 1, [
+      { kind: 'movie', arrId: 1, title: 'Alpha', year: 2000, tmdbId: 1, imdbId: null },
+      { kind: 'movie', arrId: 2, title: 'Beta', year: 2001, tmdbId: 2, imdbId: null },
+    ]);
+    addOffer(db, idOf(db, 'Alpha'), 1000);
+    const s = getSummary(db, NOW);
+    expect(s).toMatchObject({ titleCount: 2, atTargetCount: 0, percentLegit: 0, costToGoMinor: 1000, titlesWithoutPrice: 1, currency: 'USD' });
+  });
+
+  it('spentMinor sums prices paid and percentLegit rounds', () => {
+    const db = setup();
+    createPurchase(db, { titleId: idOf(db, 'Alpha'), format: 'dvd', pricePaidMinor: 500 });
+    createPurchase(db, { titleId: idOf(db, 'Beta'), format: 'dvd', pricePaidMinor: 700 });
+    const s = getSummary(db, NOW);
+    expect(s.spentMinor).toBe(1200);
+    expect(s.atTargetCount).toBe(2);
+    expect(s.percentLegit).toBe(66.7);
+  });
+
+  it('listTitles sort cost puts null last', () => {
+    const db = setup();
+    addOffer(db, idOf(db, 'Alpha'), 3000);
+    addOffer(db, idOf(db, 'Gamma'), 1000);
+    expect(listTitles(db, { sort: 'cost' }, NOW).map((t) => t.title)).toEqual(['Gamma', 'Alpha', 'Beta']);
+    expect(listTitles(db, { sort: 'cost', dir: 'desc' }, NOW).map((t) => t.title)).toEqual(['Alpha', 'Gamma', 'Beta']);
+  });
+
+  it('listTitles filters by search and hides removed titles without purchases', () => {
+    const db = setup();
+    expect(listTitles(db, { search: 'ALP' }, NOW).map((t) => t.title)).toEqual(['Alpha']);
+    syncConnector(db, 1, []);
+    expect(listTitles(db, {}, NOW)).toHaveLength(0);
+    createPurchase(db, { titleId: idOf(db, 'Beta'), format: 'dvd' });
+    expect(listTitles(db, {}, NOW).map((t) => t.title)).toEqual(['Beta']);
+  });
+});
