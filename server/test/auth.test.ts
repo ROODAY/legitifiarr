@@ -24,6 +24,16 @@ describe('password hashing', () => {
 });
 
 describe('auth hook', () => {
+  it('/ping answers without credentials even when auth is on', async () => {
+    const { app, db } = makeApp();
+    updateSettings(db, { authEnabled: true, authUsername: 'me', authPasswordHash: hashPassword('pw') });
+    const res = await app.inject({ method: 'GET', url: '/ping' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ status: 'OK' });
+    expect((await app.inject({ method: 'GET', url: '/ping?x=1' })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'GET', url: '/api/v1/summary' })).statusCode).toBe(401);
+  });
+
   it('disabled allows', async () => {
     const { app } = makeApp();
     expect((await app.inject({ method: 'GET', url: '/api/v1/system/status' })).statusCode).toBe(200);

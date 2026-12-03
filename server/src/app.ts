@@ -9,7 +9,7 @@ import { registerSettings } from './api/settings.js';
 import { registerSources } from './api/sources.js';
 import { registerSystem } from './api/system.js';
 import { registerTitles } from './api/titles.js';
-import { registerAuth } from './auth.js';
+import { PING_PATH, registerAuth } from './auth.js';
 import type { HttpFetch } from './connectors/types.js';
 import type { Db } from './db/db.js';
 
@@ -29,6 +29,8 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   const app = Fastify({ logger: deps.logger ?? false });
 
   registerAuth(app, db);
+  // logLevel warn: Docker probes this every 30s; keep it out of the request log.
+  app.get(PING_PATH, { logLevel: 'warn' }, async () => ({ status: 'OK' }));
 
   app.setErrorHandler((error: Error & { statusCode?: number }, req, reply) => {
     if (error.statusCode && error.statusCode < 500) {

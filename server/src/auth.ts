@@ -53,8 +53,13 @@ function verifyBasicCached(user: string, pass: string, stored: string): boolean 
   return true;
 }
 
+/** Unauthenticated health endpoint, like the *arrs' /ping. */
+export const PING_PATH = '/ping';
+
 export function registerAuth(app: FastifyInstance, db: Db): void {
   app.addHook('onRequest', async (req, reply) => {
+    // Liveness probe for Docker/uptime monitors; says nothing about the library.
+    if (req.url === PING_PATH) return;
     const s = getSettings(db);
     if (!s.authEnabled) return;
 

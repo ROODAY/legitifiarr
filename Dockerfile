@@ -36,4 +36,6 @@ COPY --from=build /app/server/drizzle server/drizzle
 COPY --from=build /app/web/dist web/dist
 VOLUME /config
 EXPOSE 9393
+# node:24-slim has no curl; node's fetch hits the unauthenticated /ping.
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3   CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||9393)+'/ping').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
 CMD ["node", "server/dist/main.js"]
