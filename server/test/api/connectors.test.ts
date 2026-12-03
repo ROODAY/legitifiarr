@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { connectors } from '../../src/db/schema.js';
-import { makeApp } from './helpers.js';
+import { connectors, purchases, titleLinks, titles } from '../../src/db/schema.js';
+import { makeApp, seedLibrary } from './helpers.js';
 
 describe('connectors api', () => {
   it('create, list masks apiKey, put with mask keeps key', async () => {
@@ -53,5 +53,18 @@ describe('connectors api', () => {
     const { app } = makeApp();
     const res = await app.inject({ method: 'GET', url: '/api/v1/connector-types' });
     expect(res.json().map((t: { type: string }) => t.type).sort()).toEqual(['radarr', 'sonarr']);
+  });
+
+  it('deleting a synced connector removes links, flags orphaned titles, keeps purchases', async () => {
+    const { app, db } = makeApp();
+    seedLibrary(db);
+    const alpha = db.select().from(titles).all().find((t) => t.title === 'Alpha')!;
+    db.insert(purchases).values({ titleId: alpha.id, format: 'dvd', createdAt: '2026-01-01' }).run();
+    const res = await app.inject({ method: 'DELETE', url: '/api/v1/connectors/1' });
+    expect(res.statusCode).toBe(204);
+    expect(db.select().from(connectors).all()).toHaveLength(0);
+    expect(db.select().from(titleLinks).all()).toHaveLength(0);
+    expect(db.select().from(titles).all().every((t) => t.removedFromArr)).toBe(true);
+    expect(db.select().from(purchases).all()).toHaveLength(1);
   });
 });

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { connectorDefinitions, getConnectorDefinition } from '../connectors/registry.js';
 import type { HttpFetch } from '../connectors/types.js';
 import type { Db } from '../db/db.js';
-import { connectors } from '../db/schema.js';
+import { connectors, titleLinks, titles } from '../db/schema.js';
 import { syncAll } from '../library/sync.js';
 import { idParam, MASK, NotFound, parse } from './util.js';
 
@@ -48,7 +48,16 @@ export function registerConnectors(app: FastifyInstance, db: Db, http: HttpFetch
   app.delete('/connectors/:id', async (req, reply) => {
     const id = idParam(req.params);
     find(id);
-    db.delete(connectors).where(eq(connectors.id, id)).run();
+    db.transaction((tx) => {
+      const affected = tx.select({ id: titleLinks.titleId }).from(titleLinks)
+        .where(eq(titleLinks.connectorId, id)).all().map((l) => l.id);
+      tx.delete(titleLinks).where(eq(titleLinks.connectorId, id)).run();
+      for (const titleId of affected) {
+        const remaining = tx.select().from(titleLinks).where(eq(titleLinks.titleId, titleId)).get();
+        if (!remaining) tx.update(titles).set({ removedFromArr: true }).where(eq(titles.id, titleId)).run();
+      }
+      tx.delete(connectors).where(eq(connectors.id, id)).run();
+    });
     return reply.code(204).send();
   });
 
