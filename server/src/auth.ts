@@ -33,6 +33,26 @@ function basicCredentials(header: string | undefined): { user: string; pass: str
   return { user: decoded.slice(0, i), pass: decoded.slice(i + 1) };
 }
 
+const VERIFY_TTL_MS = 5 * 60_000;
+const VERIFY_CACHE_MAX = 100;
+/** Successful Basic verifications (scrypt is slow), keyed by a digest that includes the stored hash. */
+const verified = new Map<string, number>();
+
+function verifyBasicCached(user: string, pass: string, stored: string): boolean {
+  const key = createHash('sha256').update(`${user}:${pass}:${stored}`).digest('hex');
+  const now = Date.now();
+  const expires = verified.get(key);
+  if (expires !== undefined && expires > now) return true;
+  verified.delete(key);
+  if (!verifyPassword(pass, stored)) return false;
+  if (verified.size >= VERIFY_CACHE_MAX) {
+    for (const [k, exp] of verified) if (exp <= now) verified.delete(k);
+    while (verified.size >= VERIFY_CACHE_MAX) verified.delete(verified.keys().next().value!);
+  }
+  verified.set(key, now + VERIFY_TTL_MS);
+  return true;
+}
+
 export function registerAuth(app: FastifyInstance, db: Db): void {
   app.addHook('onRequest', async (req, reply) => {
     const s = getSettings(db);
@@ -44,7 +64,7 @@ export function registerAuth(app: FastifyInstance, db: Db): void {
     const creds = basicCredentials(req.headers.authorization);
     if (creds && s.authUsername !== null && s.authPasswordHash !== null) {
       const userOk = safeEqual(creds.user, s.authUsername);
-      const passOk = verifyPassword(creds.pass, s.authPasswordHash);
+      const passOk = verifyBasicCached(creds.user, creds.pass, s.authPasswordHash);
       if (userOk && passOk) return;
     }
     return reply

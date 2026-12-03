@@ -1,4 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+const scryptCalls = vi.hoisted(() => ({ n: 0 }));
+vi.mock('node:crypto', async (importOriginal) => {
+  const orig = await importOriginal<typeof import('node:crypto')>();
+  return { ...orig, scryptSync: ((...a: Parameters<typeof orig.scryptSync>) => { scryptCalls.n++; return orig.scryptSync(...a); }) as typeof orig.scryptSync };
+});
+
 import { hashPassword, verifyPassword } from '../src/auth.js';
 import { getSettings, updateSettings } from '../src/settings.js';
 import { makeApp } from './api/helpers.js';
@@ -43,5 +50,20 @@ describe('auth hook', () => {
     expect(badPw.statusCode).toBe(401);
     const badUser = await app.inject({ method: 'GET', url: '/api/v1/system/status', headers: { authorization: basic('you', 'pw') } });
     expect(badUser.statusCode).toBe(401);
+  });
+
+  it('caches successful Basic verifications; a changed hash invalidates', async () => {
+    const { app, db } = makeApp();
+    updateSettings(db, { authEnabled: true, authUsername: 'me', authPasswordHash: hashPassword('pw') });
+    const get = () => app.inject({ method: 'GET', url: '/api/v1/system/status', headers: { authorization: basic('me', 'pw') } });
+    scryptCalls.n = 0;
+    expect((await get()).statusCode).toBe(200);
+    expect((await get()).statusCode).toBe(200);
+    expect(scryptCalls.n).toBe(1);
+
+    updateSettings(db, { authPasswordHash: hashPassword('new') });
+    scryptCalls.n = 0;
+    expect((await get()).statusCode).toBe(401);
+    expect(scryptCalls.n).toBe(1);
   });
 });
