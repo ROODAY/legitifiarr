@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { openDb } from '../../src/db/db.js';
+import { getSettings, updateSettings } from '../../src/settings.js';
+import { DEFAULT_MARKET } from '../../src/domain/market.js';
+import { profiles } from '../../src/db/schema.js';
+
+describe('settings', () => {
+  it('returns defaults', () => {
+    const db = openDb(':memory:');
+    const s = getSettings(db);
+    expect(s).toMatchObject({
+      market: DEFAULT_MARKET, displayMode: 'simple', includeSpecials: false, offerFilters: {},
+      authEnabled: false, authUsername: null, authPasswordHash: null,
+      librarySyncCron: '0 */6 * * *', priceRefreshCron: '15 * * * *', priceStaleDays: 7, priceRefreshBatch: 25,
+    });
+    expect(s.apiKey).toMatch(/^[0-9a-f]{32}$/);
+  });
+
+  it('keeps apiKey stable across reads', () => {
+    const db = openDb(':memory:');
+    expect(getSettings(db).apiKey).toBe(getSettings(db).apiKey);
+  });
+
+  it('persists updates', () => {
+    const db = openDb(':memory:');
+    const before = getSettings(db);
+    const next = updateSettings(db, {
+      displayMode: 'format', includeSpecials: true, priceStaleDays: 3,
+      market: { country: 'GB', currency: 'GBP', language: 'en' },
+      offerFilters: { formats: ['bluray'] },
+    });
+    expect(next.displayMode).toBe('format');
+    const again = getSettings(db);
+    expect(again).toEqual(next);
+    expect(again.apiKey).toBe(before.apiKey);
+    expect(again.market.currency).toBe('GBP');
+    expect(again.offerFilters).toEqual({ formats: ['bluray'] });
+  });
+});
+
+describe('openDb', () => {
+  it('seeds a default profile once', () => {
+    const db = openDb(':memory:');
+    const rows = db.select().from(profiles).all();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      name: 'Any physical or digital', physicalMin: 'dvd', digitalMin: 'digital_sd', isDefault: true,
+    });
+  });
+});

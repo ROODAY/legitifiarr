@@ -1,0 +1,4 @@
+[
+  { "id": 601, "seriesId": 12, "tvdbId": 8100001, "seasonNumber": 1, "episodeNumber": 1, "title": "Good News About Hell", "airDate": "2022-02-18", "airDateUtc": "2022-02-18T08:00:00Z", "hasFile": true, "monitored": true },
+  { "id": 602, "seriesId": 12, "tvdbId": 8100002, "seasonNumber": 3, "episodeNumber": 1, "title": "Unaired Premiere", "hasFile": false, "monitored": true }
+]
