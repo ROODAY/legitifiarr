@@ -1,10 +1,11 @@
 export interface CoverOption { offerId: number; priceMinor: number; unitIds: number[] }
-export interface CoverResult { offerIds: number[]; totalMinor: number }
+export interface CoverResult { offerIds: number[]; totalMinor: number; exact: boolean }
 
+interface Sol { offerIds: number[]; totalMinor: number }
 interface Cand { offerId: number; price: number; covers: number[] }
 
 /** True when `a` is a better (cheaper, then fewer offers, then lexicographically smaller ids) result than `b`. */
-function better(a: CoverResult, b: CoverResult): boolean {
+function better(a: Sol, b: Sol): boolean {
   if (a.totalMinor !== b.totalMinor) return a.totalMinor < b.totalMinor;
   if (a.offerIds.length !== b.offerIds.length) return a.offerIds.length < b.offerIds.length;
   for (let i = 0; i < a.offerIds.length; i++) {
@@ -15,8 +16,8 @@ function better(a: CoverResult, b: CoverResult): boolean {
 
 /** Exact minimum-cost set cover of `needed` using `options`; null when some unit is uncoverable. */
 export function cheapestCover(needed: number[], options: CoverOption[]): CoverResult | null {
-  const units = [...new Set(needed)];
-  if (units.length === 0) return { offerIds: [], totalMinor: 0 };
+  const units = [...new Set(needed)].sort((a, b) => a - b);
+  if (units.length === 0) return { offerIds: [], totalMinor: 0, exact: true };
   const index = new Map(units.map((u, i) => [u, i]));
 
   // 1. Intersect with needed; drop options covering nothing.
@@ -41,40 +42,74 @@ export function cheapestCover(needed: number[], options: CoverOption[]): CoverRe
     !cands.some((d, j) => j !== i && d.price <= c.price && d.covers.length > c.covers.length && c.covers.every((u) => sets[j]!.has(u))),
   );
 
-  const byUnit: Cand[][] = units.map(() => []);
-  for (const c of cands) for (const u of c.covers) byUnit[u]!.push(c);
-  if (byUnit.some((l) => l.length === 0)) return null;
-  for (const l of byUnit) l.sort((a, b) => a.price - b.price || a.offerId - b.offerId);
+  // Collapse units covered by exactly the same options into atoms (ordered by lowest unit).
+  const atomOf = new Map<string, number>();
+  const unitAtom: number[] = [];
+  units.forEach((_, u) => {
+    const sig = cands.flatMap((c, ci) => (c.covers.includes(u) ? [ci] : [])).join(',');
+    if (sig === '') return void unitAtom.push(-1);
+    if (!atomOf.has(sig)) atomOf.set(sig, atomOf.size);
+    unitAtom.push(atomOf.get(sig)!);
+  });
+  if (unitAtom.includes(-1)) return null;
+  const nAtoms = atomOf.size;
+  const masks = cands.map((c) => c.covers.reduce((m, u) => m | (1n << BigInt(unitAtom[u]!)), 0n));
+  const byAtom: number[][] = Array.from({ length: nAtoms }, () => []);
+  masks.forEach((m, ci) => { for (let a = 0; a < nAtoms; a++) if ((m >> BigInt(a)) & 1n) byAtom[a]!.push(ci); });
+  for (const l of byAtom) l.sort((x, y) => cands[x]!.price - cands[y]!.price || cands[x]!.offerId - cands[y]!.offerId);
 
-  // 4. Branch and bound.
-  const covered = new Array<number>(units.length).fill(0);
-  const chosen: number[] = [];
-  let remaining = units.length;
-  let best: CoverResult | null = null;
+  const popcount = (m: bigint): number => { let n = 0; for (; m; m &= m - 1n) n++; return n; };
+  const full = (1n << BigInt(nAtoms)) - 1n;
+  const finish = (s: Sol, exact: boolean): CoverResult => ({ offerIds: [...s.offerIds].sort((a, b) => a - b), totalMinor: s.totalMinor, exact });
 
-  const search = (cost: number): void => {
-    if (remaining === 0) {
-      const r = { offerIds: [...chosen].sort((a, b) => a - b), totalMinor: cost };
-      if (!best || better(r, best)) best = r;
-      return;
+  // Greedy cover: lowest price per newly covered atom. Fallback if the exact search blows up.
+  const greedy = (): Sol => {
+    let unc = full;
+    const ids: number[] = [];
+    let total = 0;
+    while (unc) {
+      let bi = -1;
+      let bs = Infinity;
+      cands.forEach((c, ci) => {
+        const n = popcount(masks[ci]! & unc);
+        if (n === 0) return;
+        const score = c.price / n;
+        if (score < bs) { bs = score; bi = ci; }
+      });
+      ids.push(cands[bi]!.offerId);
+      total += cands[bi]!.price;
+      unc &= ~masks[bi]!;
     }
-    // More offers are needed, so an equal-cost, no-fewer-offers branch can't win.
-    if (best && (cost > best.totalMinor || (cost === best.totalMinor && chosen.length + 1 > best.offerIds.length))) return;
+    return { offerIds: ids, totalMinor: total };
+  };
+
+  // Memoized exact search over the set of uncovered atoms.
+  const MEMO_LIMIT = 200_000;
+  const memo = new Map<bigint, Sol>();
+  const solve = (unc: bigint): Sol => {
+    if (unc === 0n) return { offerIds: [], totalMinor: 0 };
+    const hit = memo.get(unc);
+    if (hit) return hit;
+    if (memo.size >= MEMO_LIMIT) throw new Error('memo limit');
     let pick = -1;
     let pickCount = Infinity;
-    for (let u = 0; u < units.length; u++) {
-      if (covered[u]) continue;
-      const n = byUnit[u]!.length;
-      if (n < pickCount) { pick = u; pickCount = n; }
+    for (let a = 0; a < nAtoms; a++) {
+      if (!((unc >> BigInt(a)) & 1n)) continue;
+      const n = byAtom[a]!.length;
+      if (n < pickCount) { pick = a; pickCount = n; }
     }
-    for (const c of byUnit[pick]!) {
-      for (const u of c.covers) { if (covered[u]++ === 0) remaining--; }
-      chosen.push(c.offerId);
-      search(cost + c.price);
-      chosen.pop();
-      for (const u of c.covers) { if (--covered[u] === 0) remaining++; }
+    let best: Sol | null = null;
+    for (const ci of byAtom[pick]!) {
+      const sub = solve(unc & ~masks[ci]!);
+      const r = { offerIds: [...sub.offerIds, cands[ci]!.offerId].sort((a, b) => a - b), totalMinor: sub.totalMinor + cands[ci]!.price };
+      if (!best || better(r, best)) best = r;
     }
+    memo.set(unc, best!);
+    return best!;
   };
-  search(0);
-  return best;
+  try {
+    return finish(solve(full), true);
+  } catch {
+    return finish(greedy(), false);
+  }
 }
