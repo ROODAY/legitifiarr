@@ -145,6 +145,17 @@ describe('refreshStalePrices', () => {
     expect(fresh).toBeGreaterThan(0);
   });
 
+  it('all: refreshes every stale title regardless of batch size', async () => {
+    const db = openDb(':memory:');
+    updateSettings(db, { priceRefreshBatch: 1, priceStaleDays: 7 });
+    addTitle(db, 1, '2026-12-02T00:00:00Z');
+    addTitle(db, 2, null);
+    addTitle(db, 3, '2026-10-01T00:00:00Z');
+    addTitle(db, 4, null);
+    addSource(db, 'good');
+    expect(await refreshStalePrices(db, http, NOW, [def('good', async () => [])], { all: true })).toBe(3);
+  });
+
   it('one title throwing does not abort the batch', async () => {
     const db = openDb(':memory:');
     updateSettings(db, { priceRefreshBatch: 5 });

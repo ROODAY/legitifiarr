@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { priceSources } from '../../src/db/schema.js';
 import { makeApp, seedLibrary } from './helpers.js';
 
 describe('titles, purchases, offers api', () => {
@@ -79,5 +80,20 @@ describe('titles, purchases, offers api', () => {
     const res = await app.inject({ method: 'POST', url: `/api/v1/titles/${series.id}/extend-season`, payload: { season: 1 } });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ purchaseId: null });
+  });
+  it('prices/refresh starts one background run at a time', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const { app, db } = makeApp((async () => { await gate; throw new Error('offline'); }) as typeof fetch);
+    seedLibrary(db);
+    db.insert(priceSources).values({ type: 'justwatch', name: 'jw', enabled: true, config: {} }).run();
+    const first = await app.inject({ method: 'POST', url: '/api/v1/prices/refresh' });
+    expect(first.statusCode).toBe(202);
+    expect((await app.inject({ method: 'POST', url: '/api/v1/prices/refresh' })).statusCode).toBe(409);
+    expect((await app.inject({ method: 'GET', url: '/api/v1/prices/refresh' })).json()).toEqual({ running: true });
+    release();
+    await vi.waitFor(async () => {
+      expect((await app.inject({ method: 'GET', url: '/api/v1/prices/refresh' })).json()).toEqual({ running: false });
+    }, { timeout: 8000 });
   });
 });

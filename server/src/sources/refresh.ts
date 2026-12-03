@@ -91,19 +91,21 @@ export function refreshTitlePrices(
   return refreshOne(db, titleId, http, now, defs, new Map());
 }
 
+/** Refreshes titles whose prices are missing or stale; `all` ignores the batch size (manual "refresh all"). */
 export async function refreshStalePrices(
   db: Db, http: HttpFetch, now: Date,
   defs: PriceSourceDefinition[] = sourceDefinitions,
+  opts: { all?: boolean } = {},
 ): Promise<number> {
   const { priceStaleDays, priceRefreshBatch } = getSettings(db);
   const cutoff = new Date(now.getTime() - priceStaleDays * 86_400_000).toISOString();
-  const ids = db.select({ id: titles.id }).from(titles)
+  const q = db.select({ id: titles.id }).from(titles)
     .where(and(
       eq(titles.removedFromArr, false),
       or(isNull(titles.pricesFetchedAt), lt(titles.pricesFetchedAt, cutoff)),
     ))
-    .orderBy(asc(titles.pricesFetchedAt), asc(titles.id))
-    .limit(priceRefreshBatch).all();
+    .orderBy(asc(titles.pricesFetchedAt), asc(titles.id));
+  const ids = opts.all ? q.all() : q.limit(priceRefreshBatch).all();
   const throttles = new Map<number, HttpFetch>();
   for (const { id } of ids) {
     try {

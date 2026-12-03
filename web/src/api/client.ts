@@ -72,6 +72,10 @@ export const api = {
     refreshPrices: (id: number) => post<SourceRunResult[]>(`/titles/${id}/refresh-prices`),
     extendSeason: (id: number, season: number) => post<{ purchaseId: number }>(`/titles/${id}/extend-season`, { season }),
   },
+  prices: {
+    refreshAll: () => post<{ running: boolean }>('/prices/refresh'),
+    refreshStatus: () => get<{ running: boolean }>('/prices/refresh'),
+  },
   purchases: {
     create: (body: PurchaseInput) => post<{ id: number }>('/purchases', body),
     bulk: (body: { titleIds: number[]; format: Format; store?: string }) => post<{ ids: number[] }>('/purchases/bulk', body),

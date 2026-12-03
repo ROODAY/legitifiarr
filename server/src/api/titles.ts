@@ -5,7 +5,7 @@ import type { HttpFetch } from '../connectors/types.js';
 import type { Db } from '../db/db.js';
 import { episodes, offers, profiles, purchaseEpisodes, purchases, titles } from '../db/schema.js';
 import { getSummary, getTitleStatus, listTitles } from '../library/status.js';
-import { refreshTitlePrices } from '../sources/refresh.js';
+import { refreshStalePrices, refreshTitlePrices } from '../sources/refresh.js';
 import { BadRequest, idParam, NotFound, parse } from './util.js';
 
 const listSchema = z.object({
@@ -63,6 +63,17 @@ export function registerTitles(app: FastifyInstance, db: Db, http: HttpFetch, no
     const title = findTitle(idParam(req.params));
     return refreshTitlePrices(db, title.id, http, now());
   });
+
+  // Manual "refresh all stale prices": runs in the background; one run at a time.
+  let bulkRefresh: Promise<unknown> | null = null;
+  app.post('/prices/refresh', async (_req, reply) => {
+    if (bulkRefresh) return reply.code(409).send({ error: 'A price refresh is already running', running: true });
+    bulkRefresh = refreshStalePrices(db, http, now(), undefined, { all: true })
+      .catch((err) => console.error('bulk price refresh failed:', err))
+      .finally(() => { bulkRefresh = null; });
+    return reply.code(202).send({ running: true });
+  });
+  app.get('/prices/refresh', async () => ({ running: bulkRefresh !== null }));
 
   app.get('/summary', async () => getSummary(db, now()));
 }

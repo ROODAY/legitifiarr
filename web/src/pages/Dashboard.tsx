@@ -1,5 +1,7 @@
-import { Anchor, Card, Group, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core';
-import { useQuery } from '@tanstack/react-query';
+import { Anchor, Button, Card, Group, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { formatMoney } from '../lib/format';
@@ -15,6 +17,36 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** "Refresh prices" for every title whose prices are missing or stale; polls while the server runs it. */
+function RefreshPricesButton() {
+  const qc = useQueryClient();
+  const status = useQuery({
+    queryKey: ['prices-refresh'],
+    queryFn: api.prices.refreshStatus,
+    refetchInterval: (q) => (q.state.data?.running ? 3000 : false),
+  });
+  const running = status.data?.running ?? false;
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    if (running || wasRunning.current) {
+      // Show prices as they arrive, and once more when the run ends.
+      void qc.invalidateQueries({ queryKey: ['summary'] });
+      void qc.invalidateQueries({ queryKey: ['titles'] });
+    }
+    if (wasRunning.current && !running) notifications.show({ color: 'green', message: 'Price refresh finished' });
+    wasRunning.current = running;
+  }, [running, status.dataUpdatedAt, qc]);
+  const start = async () => {
+    try {
+      await api.prices.refreshAll();
+    } catch {
+      // already running: just follow it
+    }
+    qc.setQueryData(['prices-refresh'], { running: true });
+  };
+  return <Button onClick={() => void start()} loading={running}>Refresh prices</Button>;
+}
+
 export function Dashboard() {
   const summary = useQuery({ queryKey: ['summary'], queryFn: api.summary });
   const cheapest = useQuery({ queryKey: ['titles', 'cheapest'], queryFn: () => api.titles.list({ sort: 'cost', dir: 'asc' }) });
@@ -24,7 +56,10 @@ export function Dashboard() {
   const top = (cheapest.data ?? []).filter((t) => t.costToGoMinor !== null && t.state !== 'at_target').slice(0, 10);
   return (
     <Stack>
-      <Title order={2}>Dashboard</Title>
+      <Group justify="space-between">
+        <Title order={2}>Dashboard</Title>
+        <RefreshPricesButton />
+      </Group>
       {summary.isError && <Text c="red">{(summary.error as Error).message}</Text>}
       {s && (
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 5 }}>
