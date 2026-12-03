@@ -38,6 +38,21 @@ describe('settings', () => {
   });
 });
 
+describe('settings null handling', () => {
+  it('updateSettings can clear a nullable setting', () => {
+    const db = openDb(':memory:');
+    expect(updateSettings(db, { authUsername: 'bob' }).authUsername).toBe('bob');
+    expect(updateSettings(db, { authUsername: null }).authUsername).toBeNull();
+    expect(getSettings(db).authUsername).toBeNull();
+  });
+
+  it('ignores unknown keys', () => {
+    const db = openDb(':memory:');
+    const s = updateSettings(db, { bogus: 1 } as never);
+    expect(s).not.toHaveProperty('bogus');
+  });
+});
+
 describe('openDb', () => {
   it('seeds a default profile once', () => {
     const db = openDb(':memory:');

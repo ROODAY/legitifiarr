@@ -62,7 +62,12 @@ export function updateSettings(db: Db, patch: Partial<AppSettings>): AppSettings
   getSettings(db);
   db.transaction((tx) => {
     for (const [key, value] of Object.entries(patch)) {
-      if (value !== undefined) writeKey(tx as unknown as Db, key, value);
+      if (value === undefined || !(key in DEFAULTS || key === 'apiKey')) continue;
+      if (value === null) {
+        tx.delete(settings).where(eq(settings.key, key)).run();
+      } else {
+        writeKey(tx as unknown as Db, key, value);
+      }
     }
   });
   return getSettings(db);
