@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { openDb, type Db } from '../../src/db/db.js';
 import { offers, priceSources, titles } from '../../src/db/schema.js';
 import { updateSettings } from '../../src/settings.js';
@@ -68,6 +68,24 @@ describe('refreshTitlePrices', () => {
     expect(db.select().from(titles).where(eq(titles.id, t)).get()!.pricesFetchedAt).toBe(NOW.toISOString());
   });
 
+  it('stamps pricesFetchedAt only when at least one source succeeded', async () => {
+    const db = openDb(':memory:');
+    const t = addTitle(db, 1);
+    await refreshTitlePrices(db, t, http, NOW, []);
+    const stamp = () => db.select().from(titles).where(eq(titles.id, t)).get()!.pricesFetchedAt;
+    expect(stamp()).toBeNull(); // no enabled sources
+
+    addSource(db, 'bad');
+    await refreshTitlePrices(db, t, http, NOW, [def('bad', async () => { throw new Error('boom'); })]);
+    expect(stamp()).toBeNull(); // all failed
+
+    addSource(db, 'good');
+    await refreshTitlePrices(db, t, http, NOW, [
+      def('bad', async () => { throw new Error('boom'); }), def('good', async () => []),
+    ]);
+    expect(stamp()).toBe(NOW.toISOString());
+  });
+
   it('confirmed coverage survives refresh', async () => {
     const db = openDb(':memory:');
     const t = addTitle(db, 1);
@@ -125,5 +143,28 @@ describe('refreshStalePrices', () => {
     expect(seen.slice(2)).toEqual([String(older)]);
     expect(await refreshStalePrices(db, http, NOW, defs)).toBe(0);
     expect(fresh).toBeGreaterThan(0);
+  });
+
+  it('one title throwing does not abort the batch', async () => {
+    const db = openDb(':memory:');
+    updateSettings(db, { priceRefreshBatch: 5 });
+    const first = addTitle(db, 1);
+    const second = addTitle(db, 2);
+    addSource(db, 'good');
+    let calls = 0;
+    const d = def('good', async () => []);
+    // First title's lookup throws outside the per-source try block.
+    Object.defineProperty(d, 'supportedCountries', {
+      get() {
+        if (calls++ === 0) throw new Error('kaboom');
+        return 'any';
+      },
+    });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await refreshStalePrices(db, http, NOW, [d])).toBe(2);
+    log.mockRestore();
+    const stamp = (id: number) => db.select().from(titles).where(eq(titles.id, id)).get()!.pricesFetchedAt;
+    expect(stamp(first)).toBeNull();
+    expect(stamp(second)).toBe(NOW.toISOString());
   });
 });

@@ -78,7 +78,9 @@ async function refreshOne(
       results.push({ priceSourceId: row.id, ok: false, count: 0, error });
     }
   }
-  db.update(titles).set({ pricesFetchedAt: nowIso }).where(eq(titles.id, titleId)).run();
+  if (results.some((r) => r.ok)) {
+    db.update(titles).set({ pricesFetchedAt: nowIso }).where(eq(titles.id, titleId)).run();
+  }
   return results;
 }
 
@@ -103,6 +105,12 @@ export async function refreshStalePrices(
     .orderBy(asc(titles.pricesFetchedAt), asc(titles.id))
     .limit(priceRefreshBatch).all();
   const throttles = new Map<number, HttpFetch>();
-  for (const { id } of ids) await refreshOne(db, id, http, now, defs, throttles);
+  for (const { id } of ids) {
+    try {
+      await refreshOne(db, id, http, now, defs, throttles);
+    } catch (err) {
+      console.error(`price refresh failed for title ${id}:`, err);
+    }
+  }
   return ids.length;
 }
