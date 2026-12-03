@@ -111,7 +111,7 @@ export function Library({ kind }: { kind: 'movie' | 'series' }) {
                 </Group>
               </Table.Td>
               <Table.Td>{t.year ?? '—'}</Table.Td>
-              <Table.Td><StateBadge state={t.state} mode={mode} /></Table.Td>
+              <Table.Td><StateBadge state={t.state} mode={mode} ownedFormats={t.ownedFormats} /></Table.Td>
               <Table.Td>{t.kind === 'series' ? `${t.doneCount}/${t.totalCount}` : '—'}</Table.Td>
               <Table.Td>{formatMoney(t.costToGoMinor, currency)}</Table.Td>
             </Table.Tr>

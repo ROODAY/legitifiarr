@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../api/client';
 import type { Format, Offer, SourceRunResult } from '../api/types';
+import { FORMATS } from '@server/domain/types.js';
 import { formatLabel, formatMoney } from '../lib/format';
 import { useApiMutation } from '../lib/mutate';
 import { useSettings } from '../lib/useSettings';
@@ -58,7 +59,7 @@ export function TitleDetail() {
       <Group justify="space-between">
         <Group>
           <Title order={2}>{title.title}{title.year ? ` (${title.year})` : ''}</Title>
-          <StateBadge state={status.state} mode={mode} />
+          <StateBadge state={status.state} mode={mode} ownedFormats={FORMATS.filter((f) => purchases.some((p) => p.format === f && (kind === 'movie' || p.episodeIds.length > 0)))} />
           {kind === 'series' && <Badge variant="outline">{status.doneCount}/{status.totalCount}</Badge>}
           {title.removedFromArr && <Badge color="gray" variant="outline">removed</Badge>}
         </Group>

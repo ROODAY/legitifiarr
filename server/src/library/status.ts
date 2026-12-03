@@ -1,7 +1,7 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/db.js';
 import { episodes, offers, priceSources, profiles, purchaseEpisodes, purchases, titles } from '../db/schema.js';
-import type { Coverage, Condition, Confidence, EpisodeRef, Format, Profile, TitleState } from '../domain/types.js';
+import { FORMATS, type Coverage, type Condition, type Confidence, type EpisodeRef, type Format, type Profile, type TitleState } from '../domain/types.js';
 import { computeTitleStatus, type OfferForStatus, type TitleStatus } from '../domain/status.js';
 import { getSettings } from '../settings.js';
 
@@ -12,6 +12,8 @@ export type TitleListItem = {
   year: number | null;
   removedFromArr: boolean;
   profileId: number;
+  /** Distinct owned formats (series: only purchases covering a non-removed episode), in FORMATS order. */
+  ownedFormats: Format[];
 } & TitleStatus;
 
 export interface TitleQueryParams {
@@ -50,8 +52,8 @@ function group<T>(rows: T[], key: (r: T) => number): Map<number, T[]> {
 }
 
 /** Loads all inputs in a few queries and computes status for the given titles. */
-function computeStatuses(db: Db, rows: TitleRow[], now: Date): Map<number, TitleStatus & { profileId: number }> {
-  const out = new Map<number, TitleStatus & { profileId: number }>();
+function computeStatuses(db: Db, rows: TitleRow[], now: Date): Map<number, TitleStatus & { profileId: number; ownedFormats: Format[] }> {
+  const out = new Map<number, TitleStatus & { profileId: number; ownedFormats: Format[] }>();
   if (rows.length === 0) return out;
   const ids = rows.map((t) => t.id);
   const settings = getSettings(db);
@@ -125,7 +127,8 @@ function computeStatuses(db: Db, rows: TitleRow[], now: Date): Map<number, Title
       filters: settings.offerFilters,
       currency: settings.market.currency,
     });
-    out.set(t.id, { ...status, profileId: profileRow.id });
+    const ownedSet = new Set(owned.map((o) => o.format));
+    out.set(t.id, { ...status, profileId: profileRow.id, ownedFormats: FORMATS.filter((f) => ownedSet.has(f)) });
   }
   return out;
 }
@@ -133,7 +136,7 @@ function computeStatuses(db: Db, rows: TitleRow[], now: Date): Map<number, Title
 export function getTitleStatus(db: Db, titleId: number, now: Date): TitleStatus {
   const row = db.select().from(titles).where(eq(titles.id, titleId)).get();
   if (!row) throw new Error(`title ${titleId} not found`);
-  const { profileId: _profileId, ...status } = computeStatuses(db, [row], now).get(titleId)!;
+  const { profileId: _profileId, ownedFormats: _ownedFormats, ...status } = computeStatuses(db, [row], now).get(titleId)!;
   return status;
 }
 

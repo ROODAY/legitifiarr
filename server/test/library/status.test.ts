@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { openDb, type Db } from '../../src/db/db.js';
-import { connectors, offers, priceSources, titles } from '../../src/db/schema.js';
+import { connectors, episodes, offers, priceSources, titles } from '../../src/db/schema.js';
 import { syncConnector } from '../../src/library/sync.js';
 import { getSummary, listTitles } from '../../src/library/status.js';
 import { createPurchase } from '../../src/ownership/purchases.js';
@@ -68,5 +68,20 @@ describe('status and summary', () => {
     expect(listTitles(db, {}, NOW)).toHaveLength(0);
     createPurchase(db, { titleId: idOf(db, 'Beta'), format: 'dvd' });
     expect(listTitles(db, {}, NOW).map((t) => t.title)).toEqual(['Beta']);
+  });
+
+  it('listTitles reports owned formats in FORMATS order', () => {
+    const db = setup();
+    createPurchase(db, { titleId: idOf(db, 'Alpha'), format: 'digital_hd' });
+    createPurchase(db, { titleId: idOf(db, 'Alpha'), format: 'dvd' });
+    const sid = db.insert(titles).values({ kind: 'series', title: 'Show', tvdbId: 9 }).returning().get().id;
+    const eps = [1, 2].map((e) => db.insert(episodes).values({ titleId: sid, season: 1, episode: e, name: 'E', airDate: '2020-01-01' }).returning().get().id);
+    createPurchase(db, { titleId: sid, format: 'digital_hd', episodeIds: [eps[0]!] });
+    createPurchase(db, { titleId: sid, format: 'dvd', episodeIds: [eps[1]!] });
+    createPurchase(db, { titleId: sid, format: 'bluray', episodeIds: [] });
+    const by = (n: string) => listTitles(db, {}, NOW).find((t) => t.title === n)!;
+    expect(by('Alpha').ownedFormats).toEqual(['dvd', 'digital_hd']);
+    expect(by('Show').ownedFormats).toEqual(['dvd', 'digital_hd']);
+    expect(by('Beta').ownedFormats).toEqual([]);
   });
 });

@@ -1,5 +1,6 @@
 import { Badge, Group } from '@mantine/core';
-import type { TitleState } from '@server/domain/types.js';
+import type { Format, TitleState } from '@server/domain/types.js';
+import { formatLabel } from '../lib/format';
 
 const SIMPLE: Record<TitleState, { label: string; color: string }> = {
   at_target: { label: 'Owned', color: 'green' },
@@ -7,20 +8,18 @@ const SIMPLE: Record<TitleState, { label: string; color: string }> = {
   partial: { label: 'Partial', color: 'yellow' },
   not_owned: { label: 'Not owned', color: 'gray' },
 };
-const FORMAT: Record<TitleState, { label: string; color: string }> = {
-  at_target: { label: 'At target', color: 'green' },
-  below_target: { label: 'Below target', color: 'orange' },
-  partial: { label: 'Partial', color: 'yellow' },
-  not_owned: { label: 'Not owned', color: 'gray' },
-};
 
-/** Simple mode: Owned / Not owned / Partial. Format mode: target status plus an Upgrade badge for below_target. */
-export function StateBadge({ state, mode }: { state: TitleState; mode: 'simple' | 'format' }) {
-  const s = (mode === 'simple' ? SIMPLE : FORMAT)[state];
+/** Simple mode: Owned / Not owned / Partial. Format mode: owned format badges plus Upgrade for below_target. */
+export function StateBadge({ state, mode, ownedFormats = [] }: { state: TitleState; mode: 'simple' | 'format'; ownedFormats?: Format[] }) {
+  if (mode === 'simple') {
+    const s = SIMPLE[state];
+    return <Badge color={s.color} variant="light">{s.label}</Badge>;
+  }
+  if (ownedFormats.length === 0) return <Badge color="gray" variant="light">Not owned</Badge>;
   return (
-    <Group gap={4} wrap="nowrap">
-      <Badge color={s.color} variant="light">{s.label}</Badge>
-      {mode === 'format' && state === 'below_target' && <Badge color="blue">Upgrade</Badge>}
+    <Group gap={4} wrap="wrap">
+      {ownedFormats.map((f) => <Badge key={f} color={state === 'at_target' ? 'green' : 'yellow'} variant="light">{formatLabel(f)}</Badge>)}
+      {state === 'below_target' && <Badge color="blue">Upgrade</Badge>}
     </Group>
   );
 }
