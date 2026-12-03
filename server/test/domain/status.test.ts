@@ -98,4 +98,28 @@ describe('computeTitleStatus', () => {
     expect(s.state).toBe('at_target');
     expect(s.totalCount).toBe(0);
   });
+
+  it('conditions filter does not hide digital offers', () => {
+    const o = [
+      offer({ id: 1, format: 'digital_hd', condition: null, priceMinor: 700 }),
+      offer({ id: 2, format: 'dvd', condition: 'used', priceMinor: 300 }),
+    ];
+    const s = computeTitleStatus(movie({ offers: o, mode: 'simple', filters: { conditions: ['new'] } }));
+    expect(s.costToGoMinor).toBe(700);
+  });
+
+  it('series cost uses season and complete-series offers', () => {
+    const e3: EpisodeRef[] = [...eps, { id: 5, season: 3, episode: 1, airDate: '2020-01-01' }];
+    const o = [
+      offer({ id: 1, coverage: { kind: 'seasons', seasons: [2] }, priceMinor: 1000 }),
+      offer({ id: 2, coverage: { kind: 'seasons', seasons: [3] }, priceMinor: 1000 }),
+      offer({ id: 3, coverage: { kind: 'complete_series' }, priceMinor: 1500 }),
+    ];
+    const s = computeTitleStatus(series({
+      episodes: e3, offers: o,
+      owned: [{ episodeId: 1, format: 'bluray' }, { episodeId: 2, format: 'bluray' }],
+    }));
+    expect(s.costToGoMinor).toBe(1500);
+    expect(s.suggestedOfferIds).toEqual([3]);
+  });
 });

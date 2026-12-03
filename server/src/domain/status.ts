@@ -59,7 +59,7 @@ export function isOfferEligible(
   if (o.currency !== currency) return false;
   if (filters.formats?.length && !filters.formats.includes(o.format)) return false;
   if (filters.sourceTypes?.length && !filters.sourceTypes.includes(o.sourceType)) return false;
-  if (filters.conditions?.length && (o.condition === null || !filters.conditions.includes(o.condition))) return false;
+  if (filters.conditions?.length && o.condition !== null && !filters.conditions.includes(o.condition)) return false;
   if (mode === 'format' && !meetsProfile(o.format, profile)) return false;
   return true;
 }
@@ -106,13 +106,11 @@ export function computeTitleStatus(input: TitleStatusInput): TitleStatus {
   let costToGoMinor: number | null = 0;
   let suggestedOfferIds: number[] = [];
   if (needed.length > 0) {
-    const options: CoverOption[] = offers
-      .filter((o) => isOfferEligible(o, profile, mode, filters, currency))
-      .map((o) => ({
-        offerId: o.id,
-        priceMinor: o.priceMinor,
-        unitIds: resolveCoverage(o.coverage!, episodes),
-      }));
+    const options: CoverOption[] = offers.flatMap((o) =>
+      o.coverage !== null && isOfferEligible(o, profile, mode, filters, currency)
+        ? [{ offerId: o.id, priceMinor: o.priceMinor, unitIds: resolveCoverage(o.coverage, episodes) }]
+        : [],
+    );
     const cover = cheapestCover(needed, options);
     costToGoMinor = cover ? cover.totalMinor : null;
     suggestedOfferIds = cover ? cover.offerIds : [];
