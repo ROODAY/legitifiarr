@@ -1,8 +1,8 @@
-import { arrGetJson } from './arrHttp.js';
+import { arrGetJson, posterUrl, type ArrImage } from './arrHttp.js';
 import type { ConnectorDefinition, LibraryMovie } from './types.js';
 
 interface RadarrMovie {
-  id: number; title: string; year?: number; tmdbId: number; imdbId?: string;
+  id: number; title: string; year?: number; tmdbId: number; imdbId?: string; images?: ArrImage[];
 }
 
 export const radarrConnector: ConnectorDefinition = {
@@ -23,6 +23,7 @@ export const radarrConnector: ConnectorDefinition = {
           year: m.year || null,
           tmdbId: m.tmdbId,
           imdbId: m.imdbId ?? null,
+          posterUrl: posterUrl(m.images),
         }));
       },
     };

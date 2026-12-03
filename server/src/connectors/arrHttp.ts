@@ -10,3 +10,11 @@ export function arrGetJson(
     return res.json();
   };
 }
+
+export interface ArrImage { coverType?: string; remoteUrl?: string }
+
+/** The poster's remote (TMDB/TVDB) URL from an *arr `images` array; only http(s) URLs are kept. */
+export function posterUrl(images: ArrImage[] | undefined): string | null {
+  const url = images?.find((i) => i.coverType === 'poster')?.remoteUrl;
+  return url && /^https?:\/\//i.test(url) ? url : null;
+}

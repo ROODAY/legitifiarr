@@ -20,6 +20,9 @@ Environment variables: `LEGITIFIARR_CONFIG_DIR` (default `/config` in the image)
 1. In Legitifiarr, go to Settings and add a Sonarr and/or Radarr instance.
 2. Enter its base URL (for example `http://sonarr:8989`) and its API key (in Sonarr/Radarr: Settings -> General -> Security -> API Key).
 3. Save and test the connection, then run a library sync.
+4. JustWatch and Apple iTunes are switched on out of the box (no keys needed). Prices refresh in the background every hour; to price everything now, press **Refresh prices** on the Dashboard.
+
+Movies and Series can be shown as a list or as a poster grid (toggle at the top right, remembered per page). Posters come from the artwork links Sonarr/Radarr provide, so your browser loads them from TMDB/TVDB.
 
 ### eBay developer key (free)
 

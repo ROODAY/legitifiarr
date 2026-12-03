@@ -1,12 +1,38 @@
 [
   {
-    "id": 11, "title": "Breaking Bad", "sortTitle": "breaking bad", "status": "ended",
-    "year": 2008, "tvdbId": 81189, "tmdbId": 1396, "imdbId": "tt0903747",
-    "path": "/tv/Breaking Bad (2008)", "monitored": true, "seasonCount": 1
+    "id": 11,
+    "title": "Breaking Bad",
+    "sortTitle": "breaking bad",
+    "status": "ended",
+    "year": 2008,
+    "tvdbId": 81189,
+    "tmdbId": 1396,
+    "imdbId": "tt0903747",
+    "path": "/tv/Breaking Bad (2008)",
+    "monitored": true,
+    "seasonCount": 1,
+    "images": [
+      {
+        "coverType": "banner",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/graphical/81189-g21.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCover/11/poster.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/posters/81189-10.jpg"
+      }
+    ]
   },
   {
-    "id": 12, "title": "Severance", "sortTitle": "severance", "status": "continuing",
-    "year": 2022, "tvdbId": 371980, "imdbId": "tt11280740",
-    "path": "/tv/Severance (2022)", "monitored": true, "seasonCount": 1
+    "id": 12,
+    "title": "Severance",
+    "sortTitle": "severance",
+    "status": "continuing",
+    "year": 2022,
+    "tvdbId": 371980,
+    "imdbId": "tt11280740",
+    "path": "/tv/Severance (2022)",
+    "monitored": true,
+    "seasonCount": 1
   }
 ]

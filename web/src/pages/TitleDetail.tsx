@@ -1,4 +1,4 @@
-import { ActionIcon, Badge, Button, Card, Group, Select, Stack, Table, Text, Title } from '@mantine/core';
+import { ActionIcon, Badge, Button, Card, Group, Image, Select, Stack, Table, Text, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -9,6 +9,7 @@ import { FORMATS } from '@server/domain/types.js';
 import { formatLabel, formatMoney } from '../lib/format';
 import { useApiMutation } from '../lib/mutate';
 import { useSettings } from '../lib/useSettings';
+import { posterThumb } from '../lib/poster';
 import { StateBadge } from './StateBadge';
 import { CoverageEditor } from './title/CoverageEditor';
 import { OffersTable } from './title/OffersTable';
@@ -63,6 +64,7 @@ export function TitleDetail() {
     <Stack>
       <Group justify="space-between">
         <Group>
+          {title.posterUrl && <Image src={posterThumb(title.posterUrl)} alt="" w={60} h={90} radius="sm" fit="cover" referrerPolicy="no-referrer" />}
           <Title order={2}>{title.title}{title.year ? ` (${title.year})` : ''}</Title>
           <StateBadge state={status.state} mode={mode} nothingAired={kind === 'series' && status.totalCount === 0} ownedFormats={FORMATS.filter((f) => purchases.some((p) => p.format === f && (kind === 'movie' || p.episodeIds.length > 0)))} />
           {kind === 'series' && <Badge variant="outline">{status.doneCount}/{status.totalCount}</Badge>}

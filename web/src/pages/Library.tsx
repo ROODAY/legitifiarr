@@ -1,5 +1,5 @@
-import { Anchor, Badge, Button, Checkbox, Group, Modal, Select, Stack, Table, Text, TextInput, Title } from '@mantine/core';
-import { useDebouncedValue } from '@mantine/hooks';
+import { Anchor, Badge, Button, Checkbox, Group, Modal, SegmentedControl, Select, Stack, Table, Text, TextInput, Title } from '@mantine/core';
+import { useDebouncedValue, useLocalStorage } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -9,6 +9,7 @@ import type { Format, TitleListItem } from '../api/types';
 import { FORMAT_LABELS, formatMoney } from '../lib/format';
 import { useApiMutation } from '../lib/mutate';
 import { useSettings } from '../lib/useSettings';
+import { PosterGrid } from './PosterGrid';
 import { StateBadge } from './StateBadge';
 
 const STATES = [
@@ -33,6 +34,8 @@ export function Library({ kind }: { kind: 'movie' | 'series' }) {
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [markOpen, setMarkOpen] = useState(false);
   const [format, setFormat] = useState<string | null>(null);
+  // List or poster grid, remembered per page like Sonarr/Radarr.
+  const [view, setView] = useLocalStorage<'list' | 'posters'>({ key: `legitifiarr.view.${kind}`, defaultValue: 'list' });
 
   const settings = useSettings();
   const titles = useQuery({
@@ -73,15 +76,38 @@ export function Library({ kind }: { kind: 'movie' | 'series' }) {
 
   return (
     <Stack>
-      <Title order={2}>{kind === 'movie' ? 'Movies' : 'Series'}</Title>
+      <Group justify="space-between">
+        <Title order={2}>{kind === 'movie' ? 'Movies' : 'Series'}</Title>
+        <SegmentedControl
+          aria-label="View"
+          value={view}
+          onChange={(v) => setView(v as 'list' | 'posters')}
+          data={[{ value: 'list', label: 'List' }, { value: 'posters', label: 'Posters' }]}
+        />
+      </Group>
       <Group align="flex-end">
         <TextInput label="Search" placeholder="Title" value={search} onChange={(e) => setSearch(e.currentTarget.value)} />
         <Select label="State" data={STATES} value={state} onChange={setState} clearable placeholder="All" />
         <Select label="Sort" data={SORTS} value={sort} onChange={(v) => v && setSort(v)} allowDeselect={false} />
         <Button variant="default" onClick={() => setDir(dir === 'asc' ? 'desc' : 'asc')}>{dir === 'asc' ? 'Ascending' : 'Descending'}</Button>
         <Button disabled={selected.size === 0} onClick={() => setMarkOpen(true)}>Mark owned… ({selected.size})</Button>
+        {view === 'posters' && rows.length > 0 && (
+          <Checkbox
+            label="Select all"
+            checked={allSelected}
+            indeterminate={selected.size > 0 && !allSelected}
+            onChange={() => setSelected(allSelected ? new Set() : new Set(rows.map((r) => r.id)))}
+            mb={8}
+          />
+        )}
       </Group>
       {titles.isError && <Text c="red">{(titles.error as Error).message}</Text>}
+      {view === 'posters' ? (
+        <>
+          <PosterGrid rows={rows} mode={mode} currency={currency} selected={selected} onToggle={toggle} />
+          {!titles.isLoading && rows.length === 0 && <Text c="dimmed">No titles</Text>}
+        </>
+      ) : (
       <Table highlightOnHover>
         <Table.Thead>
           <Table.Tr>
@@ -121,6 +147,7 @@ export function Library({ kind }: { kind: 'movie' | 'series' }) {
           )}
         </Table.Tbody>
       </Table>
+      )}
       <Modal opened={markOpen} onClose={() => setMarkOpen(false)} title={`Mark ${selected.size} title(s) owned`}>
         <Stack>
           <Select label="Format" data={FORMAT_OPTIONS} value={format} onChange={setFormat} placeholder="Choose a format" />

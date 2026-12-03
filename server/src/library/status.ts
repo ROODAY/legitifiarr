@@ -10,6 +10,7 @@ export type TitleListItem = {
   kind: 'movie' | 'series';
   title: string;
   year: number | null;
+  posterUrl: string | null;
   removedFromArr: boolean;
   profileId: number;
   /** Distinct owned formats (series: only purchases covering a non-removed episode), in FORMATS order. */
@@ -158,6 +159,7 @@ export function listTitles(db: Db, q: TitleQueryParams, now: Date): TitleListIte
     kind: t.kind as 'movie' | 'series',
     title: t.title,
     year: t.year,
+    posterUrl: t.posterUrl,
     removedFromArr: t.removedFromArr,
     ...statuses.get(t.id)!,
   }));

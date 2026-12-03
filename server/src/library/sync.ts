@@ -31,6 +31,8 @@ export function syncConnector(db: Db, connectorId: number, items: LibraryItem[])
         removedFromArr: false,
       };
       if (item.kind === 'series' && item.tmdbId !== null) fields.tmdbId = item.tmdbId;
+      // Several connectors may link one title; keep a known poster if this one has none.
+      if (item.posterUrl) fields.posterUrl = item.posterUrl;
 
       let titleId: number;
       if (existing) {
@@ -47,6 +49,7 @@ export function syncConnector(db: Db, connectorId: number, items: LibraryItem[])
             imdbId: item.imdbId,
             tmdbId: item.tmdbId,
             tvdbId: item.kind === 'series' ? item.tvdbId : null,
+            posterUrl: item.posterUrl,
           })
           .returning({ id: titles.id })
           .get().id;

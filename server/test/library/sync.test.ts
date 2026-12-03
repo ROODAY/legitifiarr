@@ -14,10 +14,10 @@ function setup(types: string[] = ['radarr', 'radarr']): Db {
 }
 
 const movie = (arrId: number, tmdbId: number, title = 'The Matrix'): LibraryMovie => ({
-  kind: 'movie', arrId, title, year: 1999, tmdbId, imdbId: null,
+  kind: 'movie', arrId, title, year: 1999, tmdbId, imdbId: null, posterUrl: null,
 });
 const series = (eps: [number, number][]): LibrarySeries => ({
-  kind: 'series', arrId: 5, title: 'Show', year: 2020, tvdbId: 77, tmdbId: null, imdbId: null,
+  kind: 'series', arrId: 5, title: 'Show', year: 2020, tvdbId: 77, tmdbId: null, imdbId: null, posterUrl: null,
   episodes: eps.map(([season, episode]) => ({ season, episode, name: `E${season}x${episode}`, airDate: null })),
 });
 
@@ -28,6 +28,17 @@ describe('syncConnector', () => {
     syncConnector(db, 2, [movie(99, 603)]);
     expect(db.select().from(titles).all()).toHaveLength(1);
     expect(db.select().from(titleLinks).all().map((l) => [l.connectorId, l.arrId])).toEqual([[1, 10], [2, 99]]);
+  });
+
+  it('stores the poster and keeps it when another instance has none', () => {
+    const db = setup();
+    const poster = () => db.select().from(titles).get()!.posterUrl;
+    syncConnector(db, 1, [{ ...movie(10, 603), posterUrl: 'https://img/a.jpg' }]);
+    expect(poster()).toBe('https://img/a.jpg');
+    syncConnector(db, 2, [movie(99, 603)]);
+    expect(poster()).toBe('https://img/a.jpg');
+    syncConnector(db, 2, [{ ...movie(99, 603), posterUrl: 'https://img/b.jpg' }]);
+    expect(poster()).toBe('https://img/b.jpg');
   });
 
   it('keeps purchases across re-sync', () => {

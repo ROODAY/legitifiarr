@@ -1,4 +1,41 @@
 [
-  { "id": 21, "title": "The Matrix", "sortTitle": "matrix", "year": 1999, "tmdbId": 603, "imdbId": "tt0133093", "path": "/movies/The Matrix (1999)", "monitored": true, "hasFile": true },
-  { "id": 22, "title": "Unreleased Project", "sortTitle": "unreleased project", "year": 0, "tmdbId": 987654, "path": "/movies/Unreleased Project", "monitored": true, "hasFile": false }
+  {
+    "id": 21,
+    "title": "The Matrix",
+    "sortTitle": "matrix",
+    "year": 1999,
+    "tmdbId": 603,
+    "imdbId": "tt0133093",
+    "path": "/movies/The Matrix (1999)",
+    "monitored": true,
+    "hasFile": true,
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCover/21/poster.jpg?lastWrite=638000000000000000",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/f89U3ADr1oiB1s9GkdPOEpXUk5H.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCover/21/fanart.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/fanart.jpg"
+      }
+    ]
+  },
+  {
+    "id": 22,
+    "title": "Unreleased Project",
+    "sortTitle": "unreleased project",
+    "year": 0,
+    "tmdbId": 987654,
+    "path": "/movies/Unreleased Project",
+    "monitored": true,
+    "hasFile": false,
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCover/22/poster.jpg"
+      }
+    ]
+  }
 ]

@@ -15,8 +15,11 @@ describe('radarr connector', () => {
     const lib = await c.fetchLibrary();
     expect(calls).toEqual([{ url: 'http://radarr:7878/api/v3/movie', key: 'abc' }]);
     expect(lib).toEqual([
-      { kind: 'movie', arrId: 21, title: 'The Matrix', year: 1999, tmdbId: 603, imdbId: 'tt0133093' },
-      { kind: 'movie', arrId: 22, title: 'Unreleased Project', year: null, tmdbId: 987654, imdbId: null },
+      {
+        kind: 'movie', arrId: 21, title: 'The Matrix', year: 1999, tmdbId: 603, imdbId: 'tt0133093',
+        posterUrl: 'https://image.tmdb.org/t/p/original/f89U3ADr1oiB1s9GkdPOEpXUk5H.jpg',
+      },
+      { kind: 'movie', arrId: 22, title: 'Unreleased Project', year: null, tmdbId: 987654, imdbId: null, posterUrl: null },
     ]);
   });
 

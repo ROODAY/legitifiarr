@@ -1,8 +1,8 @@
-import { arrGetJson } from './arrHttp.js';
+import { arrGetJson, posterUrl, type ArrImage } from './arrHttp.js';
 import type { ConnectorDefinition, LibraryEpisode, LibrarySeries } from './types.js';
 
 interface SonarrSeries {
-  id: number; title: string; year?: number; tvdbId: number; tmdbId?: number; imdbId?: string;
+  id: number; title: string; year?: number; tvdbId: number; tmdbId?: number; imdbId?: string; images?: ArrImage[];
 }
 interface SonarrEpisode {
   seasonNumber: number; episodeNumber: number; title?: string; airDateUtc?: string;
@@ -36,6 +36,7 @@ export const sonarrConnector: ConnectorDefinition = {
             tvdbId: s.tvdbId,
             tmdbId: s.tmdbId || null,
             imdbId: s.imdbId ?? null,
+            posterUrl: posterUrl(s.images),
             episodes,
           });
         }

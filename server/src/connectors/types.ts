@@ -7,6 +7,8 @@ export interface LibraryMovie {
   year: number | null;
   tmdbId: number;
   imdbId: string | null;
+  /** Poster artwork URL (from the *arr's remoteUrl), or null. */
+  posterUrl: string | null;
 }
 export interface LibraryEpisode {
   season: number;
@@ -22,6 +24,7 @@ export interface LibrarySeries {
   tvdbId: number;
   tmdbId: number | null;
   imdbId: string | null;
+  posterUrl: string | null;
   episodes: LibraryEpisode[];
 }
 export type LibraryItem = LibraryMovie | LibrarySeries;

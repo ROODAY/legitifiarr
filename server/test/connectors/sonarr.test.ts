@@ -26,10 +26,11 @@ describe('sonarr connector', () => {
     const lib = await c.fetchLibrary();
     expect(lib).toHaveLength(2);
     const [bb, sev] = lib;
-    expect(bb).toMatchObject({ kind: 'series', arrId: 11, title: 'Breaking Bad', year: 2008, tvdbId: 81189, tmdbId: 1396, imdbId: 'tt0903747' });
+    expect(bb).toMatchObject({ kind: 'series', arrId: 11, title: 'Breaking Bad', year: 2008, tvdbId: 81189, tmdbId: 1396, imdbId: 'tt0903747',
+      posterUrl: 'https://artworks.thetvdb.com/banners/posters/81189-10.jpg' });
     expect(bb.kind === 'series' && bb.episodes).toHaveLength(3);
     expect(bb.kind === 'series' && bb.episodes[0]).toEqual({ season: 1, episode: 1, name: 'Pilot', airDate: '2008-01-21T02:00:00Z' });
-    expect(sev).toMatchObject({ tvdbId: 371980, tmdbId: null });
+    expect(sev).toMatchObject({ tvdbId: 371980, tmdbId: null, posterUrl: null });
     expect(sev.kind === 'series' && sev.episodes).toHaveLength(2);
     expect(sev.kind === 'series' && sev.episodes[1].airDate).toBeNull();
     expect(calls.every((c) => c.key === 'k3y')).toBe(true);

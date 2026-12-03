@@ -31,6 +31,7 @@ export const titles = sqliteTable(
     tmdbId: integer('tmdbId'),
     tvdbId: integer('tvdbId'),
     imdbId: text('imdbId'),
+    posterUrl: text('posterUrl'),
     profileId: integer('profileId').references(() => profiles.id),
     removedFromArr: integer('removedFromArr', { mode: 'boolean' }).notNull().default(false),
     pricesFetchedAt: text('pricesFetchedAt'),
