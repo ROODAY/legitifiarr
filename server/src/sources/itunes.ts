@@ -1,4 +1,5 @@
 import type { HttpFetch } from '../connectors/types.js';
+import { parseSeasonList } from './seasonText.js';
 import { matchConfidence } from './titleMatch.js';
 import type { OfferInput, PriceSource, PriceSourceDefinition, TitleQuery } from './types.js';
 
@@ -72,11 +73,11 @@ function create(_config: Record<string, string>, http: HttpFetch): PriceSource {
           if (!r.artistName || !r.collectionName) continue;
           const confidence = matchConfidence(q, { title: r.artistName, year: null });
           if (!confidence) continue;
-          const m = /Season (\d+)/.exec(r.collectionName);
-          if (!m) continue;
+          const seasons = parseSeasonList(r.collectionName);
+          if (!seasons) continue;
           push(
             r, r.collectionName, r.collectionViewUrl, r.collectionPrice, r.collectionHdPrice,
-            { kind: 'seasons', seasons: [Number(m[1])] }, confidence,
+            { kind: 'seasons', seasons }, confidence,
           );
         }
       }

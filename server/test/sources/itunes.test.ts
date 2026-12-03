@@ -47,7 +47,11 @@ describe('itunes source', () => {
     });
     expect(urls[0]).toContain('media=tvShow&entity=tvSeason');
     const hd = offers.filter((o) => o.format === 'digital_hd');
-    expect(hd.map((o) => o.coverage)).toEqual([1, 2, 3, 4, 5].map((n) => ({ kind: 'seasons', seasons: [n] })));
+    expect(hd.map((o) => o.coverage)).toEqual([
+      { kind: 'seasons', seasons: [5] },
+      { kind: 'seasons', seasons: [4] },
+      { kind: 'seasons', seasons: [1, 2] },
+    ]);
     expect(hd.every((o) => o.confidence === 'high')).toBe(true);
   });
 
