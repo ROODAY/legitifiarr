@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { openDb } from '../../src/db/db.js';
 import { getSettings, updateSettings } from '../../src/settings.js';
 import { DEFAULT_MARKET } from '../../src/domain/market.js';
-import { profiles } from '../../src/db/schema.js';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { priceSources, profiles } from '../../src/db/schema.js';
 
 describe('settings', () => {
   it('returns defaults', () => {
@@ -61,5 +64,22 @@ describe('openDb', () => {
     expect(rows[0]).toMatchObject({
       name: 'Any physical or digital', physicalMin: 'dvd', digitalMin: 'digital_sd', isDefault: true,
     });
+  });
+
+  it('seeds free price sources on first run only, when asked', () => {
+    expect(openDb(':memory:').select().from(priceSources).all()).toEqual([]);
+    const dir = mkdtempSync(join(tmpdir(), 'legit-seed-'));
+    try {
+      const file = join(dir, 'db.sqlite');
+      const db = openDb(file, { seedSources: true });
+      expect(db.select().from(priceSources).all().map((s) => [s.type, s.enabled])).toEqual([['justwatch', true], ['itunes', true]]);
+      db.delete(priceSources).run();
+      (db as unknown as { $client: { close(): void } }).$client.close();
+      const again = openDb(file, { seedSources: true });
+      expect(again.select().from(priceSources).all()).toEqual([]);
+      (again as unknown as { $client: { close(): void } }).$client.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

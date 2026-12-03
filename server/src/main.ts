@@ -8,7 +8,7 @@ import { startScheduler } from './jobs/scheduler.js';
 
 const { configDir, port } = loadConfig();
 mkdirSync(configDir, { recursive: true });
-const db = openDb(join(configDir, 'legitifiarr.db'));
+const db = openDb(join(configDir, 'legitifiarr.db'), { seedSources: true });
 
 let scheduler: ReturnType<typeof startScheduler> | undefined;
 const app = buildApp({
