@@ -44,6 +44,17 @@ describe('computeTitleStatus', () => {
     expect(computeTitleStatus(movie({ offers, mode: 'simple' })).costToGoMinor).toBe(500);
   });
 
+  it('equal price prefers the better format', () => {
+    const tied = [
+      offer({ id: 1, format: 'digital_sd', priceMinor: 799 }),
+      offer({ id: 2, format: 'digital_uhd', priceMinor: 799 }),
+      offer({ id: 3, format: 'digital_hd', priceMinor: 799 }),
+    ];
+    const f = computeTitleStatus(movie({ offers: tied, mode: 'simple' }));
+    expect(f.costToGoMinor).toBe(799);
+    expect(f.suggestedOfferIds).toEqual([2]);
+  });
+
   it('low confidence counts once user confirmed', () => {
     const o = offers.map((x) => (x.id === 3 ? { ...x, userConfirmed: true } : x));
     expect(computeTitleStatus(movie({ offers: o })).costToGoMinor).toBe(100);

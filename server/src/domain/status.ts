@@ -1,6 +1,6 @@
 import { cheapestCover, type CoverOption } from './cheapestCover.js';
 import { MOVIE_UNIT, isCountable, resolveCoverage } from './coverage.js';
-import { episodeState, meetsProfile } from './formats.js';
+import { episodeState, formatTier, meetsProfile } from './formats.js';
 import type {
   Condition, Confidence, Coverage, DisplayMode, EpisodeRef, Format, Profile, TitleState,
 } from './types.js';
@@ -112,7 +112,7 @@ export function computeTitleStatus(input: TitleStatusInput): TitleStatus {
   if (needed.length > 0) {
     const options: CoverOption[] = offers.flatMap((o) =>
       o.coverage !== null && isOfferEligible(o, profile, mode, filters, currency, country)
-        ? [{ offerId: o.id, priceMinor: o.priceMinor, unitIds: resolveCoverage(o.coverage, episodes) }]
+        ? [{ offerId: o.id, priceMinor: o.priceMinor, unitIds: resolveCoverage(o.coverage, episodes), rank: formatTier(o.format) }]
         : [],
     );
     const cover = cheapestCover(needed, options);

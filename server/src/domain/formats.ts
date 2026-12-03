@@ -7,6 +7,11 @@ export function isPhysical(f: Format): f is PhysicalFormat {
   return (PHYSICAL_LADDER as readonly string[]).includes(f);
 }
 
+/** Quality tier within the format's own ladder (0 = lowest). */
+export function formatTier(f: Format): number {
+  return isPhysical(f) ? PHYSICAL_LADDER.indexOf(f) : DIGITAL_LADDER.indexOf(f);
+}
+
 export function meetsProfile(f: Format, p: Profile): boolean {
   if (isPhysical(f)) {
     return p.physicalMin !== null && PHYSICAL_LADDER.indexOf(f) >= PHYSICAL_LADDER.indexOf(p.physicalMin);

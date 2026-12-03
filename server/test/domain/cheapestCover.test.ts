@@ -138,4 +138,12 @@ describe('cheapestCover robustness', () => {
       if (r) expect(r.exact).toBe(true);
     }
   });
+  it('same cover and price: higher rank wins, then lowest id', () => {
+    const r = cheapestCover([1, 2], [
+      { offerId: 1, priceMinor: 500, unitIds: [1, 2], rank: 0 },
+      { offerId: 2, priceMinor: 500, unitIds: [1, 2], rank: 2 },
+      { offerId: 3, priceMinor: 500, unitIds: [1, 2], rank: 2 },
+    ]);
+    expect(r?.offerIds).toEqual([2]);
+  });
 });

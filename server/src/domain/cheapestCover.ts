@@ -1,8 +1,9 @@
-export interface CoverOption { offerId: number; priceMinor: number; unitIds: number[] }
+/** rank: optional quality tie-break; among options covering the same units at the same price, higher wins. */
+export interface CoverOption { offerId: number; priceMinor: number; unitIds: number[]; rank?: number }
 export interface CoverResult { offerIds: number[]; totalMinor: number; exact: boolean }
 
 interface Sol { offerIds: number[]; totalMinor: number }
-interface Cand { offerId: number; price: number; covers: number[] }
+interface Cand { offerId: number; price: number; rank: number; covers: number[] }
 
 /** True when `a` is a better (cheaper, then fewer offers, then lexicographically smaller ids) result than `b`. */
 function better(a: Sol, b: Sol): boolean {
@@ -24,15 +25,18 @@ export function cheapestCover(needed: number[], options: CoverOption[]): CoverRe
   let cands: Cand[] = [];
   for (const o of options) {
     const covers = [...new Set(o.unitIds.map((u) => index.get(u)).filter((i): i is number => i !== undefined))].sort((a, b) => a - b);
-    if (covers.length > 0) cands.push({ offerId: o.offerId, price: o.priceMinor, covers });
+    if (covers.length > 0) cands.push({ offerId: o.offerId, price: o.priceMinor, rank: o.rank ?? 0, covers });
   }
 
-  // 2. Identical covered set: keep cheapest (then lowest id).
+  // 2. Identical covered set: keep cheapest (then highest rank, then lowest id).
   const bySet = new Map<string, Cand>();
   for (const c of cands) {
     const key = c.covers.join(',');
     const cur = bySet.get(key);
-    if (!cur || c.price < cur.price || (c.price === cur.price && c.offerId < cur.offerId)) bySet.set(key, c);
+    if (
+      !cur || c.price < cur.price ||
+      (c.price === cur.price && (c.rank > cur.rank || (c.rank === cur.rank && c.offerId < cur.offerId)))
+    ) bySet.set(key, c);
   }
   cands = [...bySet.values()];
 
