@@ -1,0 +1,51 @@
+{
+  "href": "https://api.ebay.com/buy/browse/v1/item_summary/search?q=Dune&limit=50",
+  "total": 5,
+  "limit": 50,
+  "offset": 0,
+  "itemSummaries": [
+    {
+      "itemId": "v1|220000000001|0",
+      "title": "Dune 4K UHD Blu-ray 2021",
+      "condition": "New",
+      "price": { "value": "24.99", "currency": "USD" },
+      "itemWebUrl": "https://www.ebay.com/itm/220000000001",
+      "shippingOptions": [{ "shippingCostType": "FIXED", "shippingCost": { "value": "4.00", "currency": "USD" } }]
+    },
+    {
+      "itemId": "v1|220000000002|0",
+      "title": "Dune (Blu-ray Disc, 2021)",
+      "condition": "Like New",
+      "price": { "value": "9.50", "currency": "USD" },
+      "itemWebUrl": "https://www.ebay.com/itm/220000000002"
+    },
+    {
+      "itemId": "v1|220000000003|0",
+      "title": "Dune DVD 1984",
+      "condition": "Used",
+      "price": { "value": "6.00", "currency": "USD" },
+      "itemWebUrl": "https://www.ebay.com/itm/220000000003"
+    },
+    {
+      "itemId": "v1|220000000004|0",
+      "title": "Dune movie poster 24x36",
+      "condition": "New",
+      "price": { "value": "14.00", "currency": "USD" },
+      "itemWebUrl": "https://www.ebay.com/itm/220000000004"
+    },
+    {
+      "itemId": "v1|220000000005|0",
+      "title": "Sci-Fi DVD lot of 5 Dune Alien Blade Runner",
+      "condition": "Used",
+      "price": { "value": "18.00", "currency": "USD" },
+      "itemWebUrl": "https://www.ebay.com/itm/220000000005"
+    },
+    {
+      "itemId": "v1|220000000006|0",
+      "title": "Blade Runner 2049 4K Ultra HD",
+      "condition": "New",
+      "price": { "value": "19.00", "currency": "USD" },
+      "itemWebUrl": "https://www.ebay.com/itm/220000000006"
+    }
+  ]
+}

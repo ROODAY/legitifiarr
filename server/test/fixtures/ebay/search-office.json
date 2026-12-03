@@ -1,0 +1,53 @@
+{
+  "href": "https://api.ebay.com/buy/browse/v1/item_summary/search?q=The+Office&limit=50",
+  "total": 5,
+  "limit": 50,
+  "offset": 0,
+  "itemSummaries": [
+    {
+      "itemId": "v1|110000000001|0",
+      "title": "The Office: The Complete Series (DVD, 2013, 38-Disc Set)",
+      "condition": "Very Good",
+      "price": { "value": "49.99", "currency": "USD" },
+      "itemWebUrl": "https://www.ebay.com/itm/110000000001",
+      "shippingOptions": [{ "shippingCostType": "FIXED", "shippingCost": { "value": "5.00", "currency": "USD" } }]
+    },
+    {
+      "itemId": "v1|110000000002|0",
+      "title": "The Office Seasons 1-3 Blu-ray Brand New Sealed",
+      "condition": "New",
+      "price": { "value": "34.50", "currency": "USD" },
+      "itemWebUrl": "https://www.ebay.com/itm/110000000002",
+      "shippingOptions": [{ "shippingCostType": "FIXED", "shippingCost": { "value": "0.00", "currency": "USD" } }]
+    },
+    {
+      "itemId": "v1|110000000003|0",
+      "title": "The Office Season 1 & 2 DVD",
+      "condition": "Used",
+      "price": { "value": "12.99", "currency": "USD" },
+      "itemWebUrl": "https://www.ebay.com/itm/110000000003",
+      "shippingOptions": [{ "shippingCostType": "FIXED", "shippingCost": { "value": "3.50", "currency": "USD" } }]
+    },
+    {
+      "itemId": "v1|110000000004|0",
+      "title": "The Office DVD lot of 5",
+      "condition": "Used",
+      "price": { "value": "20.00", "currency": "USD" },
+      "itemWebUrl": "https://www.ebay.com/itm/110000000004"
+    },
+    {
+      "itemId": "v1|110000000005|0",
+      "title": "The Office TV Show Poster 24x36 DVD style",
+      "condition": "New",
+      "price": { "value": "9.99", "currency": "USD" },
+      "itemWebUrl": "https://www.ebay.com/itm/110000000005"
+    },
+    {
+      "itemId": "v1|110000000006|0",
+      "title": "Parks and Recreation The Complete Series DVD",
+      "condition": "New",
+      "price": { "value": "39.99", "currency": "USD" },
+      "itemWebUrl": "https://www.ebay.com/itm/110000000006"
+    }
+  ]
+}
