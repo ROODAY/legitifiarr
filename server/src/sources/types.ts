@@ -43,5 +43,9 @@ export interface PriceSourceDefinition {
   kinds: ('physical' | 'digital')[];
   supportedCountries: string[] | 'any';
   configFields: ConfigField[];
+  /** Title kinds worth querying; omitted means all. Refresh skips the source for other kinds. */
+  titleKinds?: TitleQuery['kind'][];
+  /** Minimum gap between this source's calls (per host). Defaults to 1000 ms. */
+  minIntervalMs?: number;
   create(config: Record<string, string>, http: HttpFetch): PriceSource;
 }

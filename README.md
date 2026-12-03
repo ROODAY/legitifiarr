@@ -41,7 +41,7 @@ The market setting (country, currency, language) controls which storefronts are 
 ## Price sources and caveats
 
 - **JustWatch** is the main digital source. It uses an unofficial API and may break without notice.
-- **Apple iTunes Search API** currently returns few or no movie results, so iTunes is mainly useful for TV seasons.
+- **Apple iTunes Search API** returns no movie results today, so it is only queried for TV seasons, at most one call every 3.5 s (Apple allows about 20 a minute).
 - **eBay** covers physical editions and needs the developer key above.
 
 ## Development

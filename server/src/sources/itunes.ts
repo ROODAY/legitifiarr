@@ -92,5 +92,11 @@ export const itunesSource: PriceSourceDefinition = {
   kinds: ['digital'],
   supportedCountries: 'any',
   configFields: [],
+  // Apple's movie search returns nothing purchasable for US titles today (0 offers over a real
+  // 943-movie library), so only TV seasons are queried. The movie mapping is kept and tested:
+  // add 'movie' back if that changes.
+  titleKinds: ['series'],
+  // The Search API allows roughly 20 calls a minute per client and answers 403 beyond that.
+  minIntervalMs: 3500,
   create,
 };

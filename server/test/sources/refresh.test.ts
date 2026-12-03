@@ -122,6 +122,42 @@ describe('refreshTitlePrices', () => {
   });
 });
 
+describe('per-source limits', () => {
+  it('skips sources that do not search this kind of title', async () => {
+    const db = openDb(':memory:');
+    const movieId = addTitle(db, 1);
+    addSource(db, 'tvonly');
+    let calls = 0;
+    const tvOnly = { ...def('tvonly', async () => { calls++; return [offer('u1')]; }), titleKinds: ['series'] } as PriceSourceDefinition;
+    expect(await refreshTitlePrices(db, movieId, http, NOW, [tvOnly])).toEqual([]);
+    expect(calls).toBe(0);
+  });
+
+  it("honours a source's own minimum interval between calls", async () => {
+    vi.useFakeTimers();
+    try {
+      const db = openDb(':memory:');
+      addTitle(db, 1);
+      addTitle(db, 2);
+      addSource(db, 'slow');
+      const starts: number[] = [];
+      const slow: PriceSourceDefinition = {
+        ...def('slow', async () => []),
+        minIntervalMs: 5000,
+        create: (_c, f) => ({ test: async () => {}, search: async () => { await f('https://slow.example/x'); return []; } }),
+      };
+      const fetcher = (async () => { starts.push(Date.now()); return new Response('{}'); }) as typeof fetch;
+      const run = refreshStalePrices(db, fetcher, NOW, [slow]);
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(await run).toBe(2);
+      expect(starts).toHaveLength(2);
+      expect(starts[1]! - starts[0]!).toBeGreaterThanOrEqual(5000);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('refreshStalePrices', () => {
   it('picks oldest first and respects batch', async () => {
     const db = openDb(':memory:');

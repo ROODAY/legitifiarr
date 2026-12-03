@@ -40,6 +40,7 @@ async function refreshOne(
       results.push({ priceSourceId: row.id, ok: false, count: 0, error: `unknown price source type: ${row.type}` });
       continue;
     }
+    if (def.titleKinds && !def.titleKinds.includes(q.kind)) continue; // nothing to find; spend no requests
     if (def.supportedCountries !== 'any' && !def.supportedCountries.includes(market.country)) {
       results.push({ priceSourceId: row.id, ok: false, count: 0, error: `not available in ${market.country}` });
       continue;
@@ -47,7 +48,7 @@ async function refreshOne(
     try {
       let fetcher = throttles.get(row.id);
       if (!fetcher) {
-        fetcher = throttledFetch(http, SOURCE_MIN_INTERVAL_MS);
+        fetcher = throttledFetch(http, def.minIntervalMs ?? SOURCE_MIN_INTERVAL_MS);
         throttles.set(row.id, fetcher);
       }
       const found = await def.create(row.config as Record<string, string>, fetcher).search(q);
