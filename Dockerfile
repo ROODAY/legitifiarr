@@ -25,7 +25,10 @@ RUN npm ci --omit=dev -w server
 
 FROM node:24-slim
 WORKDIR /app
-ENV NODE_ENV=production \
+# Set by the release workflow from the git tag (e.g. 0.1.3).
+ARG LEGITIFIARR_VERSION=
+ENV LEGITIFIARR_VERSION=$LEGITIFIARR_VERSION \
+    NODE_ENV=production \
     LEGITIFIARR_CONFIG_DIR=/config \
     PORT=9393
 COPY package.json ./
@@ -37,5 +40,6 @@ COPY --from=build /app/web/dist web/dist
 VOLUME /config
 EXPOSE 9393
 # node:24-slim has no curl; node's fetch hits the unauthenticated /ping.
-HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3   CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||9393)+'/ping').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||9393)+'/ping').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
 CMD ["node", "server/dist/main.js"]
