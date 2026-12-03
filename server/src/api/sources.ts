@@ -8,13 +8,13 @@ import { getSourceDefinition, sourceDefinitions } from '../sources/registry.js';
 import { idParam, MASK, NotFound, parse, BadRequest } from './util.js';
 
 const configSchema = z.record(z.string(), z.string());
-const createSchema = z.object({
+const createSchema = z.strictObject({
   type: z.string().min(1),
   name: z.string().min(1),
   enabled: z.boolean().optional(),
   config: configSchema,
 });
-const updateSchema = z.object({
+const updateSchema = z.strictObject({
   name: z.string().min(1).optional(),
   enabled: z.boolean().optional(),
   config: configSchema.optional(),

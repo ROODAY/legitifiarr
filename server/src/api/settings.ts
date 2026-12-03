@@ -17,15 +17,15 @@ const cron = z.string().refine((v) => {
   }
 }, 'invalid cron expression');
 
-const updateSchema = z.object({
-  market: z.object({
+const updateSchema = z.strictObject({
+  market: z.strictObject({
     country: z.string().regex(/^[A-Z]{2}$/, 'must be a 2-letter uppercase country code'),
     currency: z.string().regex(/^[A-Z]{3}$/, 'must be a 3-letter uppercase currency code'),
     language: z.string().regex(/^[a-z]{2}$/, 'must be a 2-letter lowercase language code'),
   }),
   displayMode: z.enum(['simple', 'format']),
   includeSpecials: z.boolean(),
-  offerFilters: z.object({
+  offerFilters: z.strictObject({
     formats: z.array(z.enum(FORMATS as [string, ...string[]])).optional(),
     sourceTypes: z.array(z.string()).optional(),
     conditions: z.array(z.enum(['new', 'used'])).optional(),

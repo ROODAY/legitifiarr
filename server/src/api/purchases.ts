@@ -15,7 +15,7 @@ export const coverageSchema = z.discriminatedUnion('kind', [
 ]);
 
 const format = z.enum(FORMATS as [string, ...string[]]);
-const purchaseSchema = z.object({
+const purchaseSchema = z.strictObject({
   titleId: z.number().int(),
   format,
   coverage: coverageSchema.optional(),
@@ -26,12 +26,12 @@ const purchaseSchema = z.object({
   notes: z.string().optional(),
   offerId: z.number().int().optional(),
 });
-const bulkSchema = z.object({
+const bulkSchema = z.strictObject({
   titleIds: z.array(z.number().int()),
   format,
   store: z.string().optional(),
 });
-const seasonSchema = z.object({ season: z.number().int() });
+const seasonSchema = z.strictObject({ season: z.number().int() });
 
 type Input = Parameters<typeof createPurchase>[1];
 

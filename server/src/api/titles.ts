@@ -15,7 +15,7 @@ const listSchema = z.object({
   sort: z.enum(['title', 'cost', 'progress']).optional(),
   dir: z.enum(['asc', 'desc']).optional(),
 });
-const profileSchema = z.object({ profileId: z.number().int().nullable() });
+const profileSchema = z.strictObject({ profileId: z.number().int().nullable() });
 
 export function registerTitles(app: FastifyInstance, db: Db, http: HttpFetch, now: () => Date): void {
   const findTitle = (id: number) => {

@@ -75,4 +75,18 @@ describe('settings api', () => {
     await put({ priceRefreshCron: '30 * * * *' });
     expect(onSettingsChanged).toHaveBeenCalledTimes(2);
   });
+  it('rejects unknown keys instead of silently ignoring them', async () => {
+    const { app } = makeApp();
+    const top = await app.inject({ method: 'PUT', url: '/api/v1/settings', payload: { authRequired: true } });
+    expect(top.statusCode).toBe(400);
+    expect(top.json().error).toMatch(/authRequired/);
+    const nested = await app.inject({
+      method: 'PUT', url: '/api/v1/settings', payload: { market: { country: 'US', currency: 'USD', language: 'en', region: 'x' } },
+    });
+    expect(nested.statusCode).toBe(400);
+    const conn = await app.inject({
+      method: 'POST', url: '/api/v1/connectors', payload: { type: 'radarr', name: 'r', url: 'http://r', apiKey: 'k', enable: true },
+    });
+    expect(conn.statusCode).toBe(400);
+  });
 });

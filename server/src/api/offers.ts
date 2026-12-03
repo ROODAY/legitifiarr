@@ -7,7 +7,7 @@ import type { Coverage } from '../domain/types.js';
 import { coverageSchema } from './purchases.js';
 import { idParam, NotFound, parse } from './util.js';
 
-const patchSchema = z.object({
+const patchSchema = z.strictObject({
   coverage: coverageSchema.optional(),
   userConfirmed: z.boolean().optional(),
 });

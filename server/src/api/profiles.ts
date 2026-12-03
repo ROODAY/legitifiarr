@@ -8,7 +8,7 @@ import { BadRequest, idParam, NotFound, parse } from './util.js';
 
 const physical = z.enum(['dvd', 'bluray', 'uhd_bluray']).nullable();
 const digital = z.enum(['digital_sd', 'digital_hd', 'digital_uhd']).nullable();
-const createSchema = z.object({
+const createSchema = z.strictObject({
   name: z.string().min(1),
   physicalMin: physical,
   digitalMin: digital,

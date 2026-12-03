@@ -8,7 +8,7 @@ import { connectors, titleLinks, titles } from '../db/schema.js';
 import { syncAll } from '../library/sync.js';
 import { idParam, MASK, NotFound, parse } from './util.js';
 
-const createSchema = z.object({
+const createSchema = z.strictObject({
   type: z.enum(['sonarr', 'radarr']),
   name: z.string().min(1),
   url: z.string().min(1),
