@@ -45,4 +45,17 @@ describe('settings api', () => {
     expect(res.statusCode).toBe(200);
     expect(db.select().from(titles).all().every((t) => t.pricesFetchedAt === null)).toBe(true);
   });
+
+  it('refuses to enable auth without credentials', async () => {
+    const { app } = makeApp();
+    const put = (payload: object) => app.inject({ method: 'PUT', url: '/api/v1/settings', payload });
+    const noCreds = await put({ authEnabled: true });
+    expect(noCreds.statusCode).toBe(400);
+    expect(noCreds.json()).toEqual({ error: 'auth requires a username and password' });
+    const noPassword = await put({ authEnabled: true, authUsername: 'me' });
+    expect(noPassword.statusCode).toBe(400);
+    expect((await app.inject({ method: 'GET', url: '/api/v1/settings' })).json().authEnabled).toBe(false);
+    const ok = await put({ authEnabled: true, authUsername: 'me', authPassword: 'pw' });
+    expect(ok.statusCode).toBe(200);
+  });
 });

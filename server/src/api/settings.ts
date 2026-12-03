@@ -6,7 +6,7 @@ import type { Db } from '../db/db.js';
 import { FORMATS } from '../domain/types.js';
 import { titles } from '../db/schema.js';
 import { getSettings, updateSettings, type AppSettings } from '../settings.js';
-import { parse } from './util.js';
+import { BadRequest, parse } from './util.js';
 
 const cron = z.string().refine((v) => {
   try {
@@ -51,7 +51,12 @@ export function registerSettings(app: FastifyInstance, db: Db): void {
     const { authPassword, ...rest } = parse(updateSchema, req.body);
     const patch = { ...rest } as Partial<AppSettings>;
     if (authPassword !== undefined) patch.authPasswordHash = hashPassword(authPassword);
-    const before = getSettings(db).market;
+    const current = getSettings(db);
+    const merged = { ...current, ...patch };
+    if (merged.authEnabled && (!merged.authUsername || merged.authPasswordHash === null)) {
+      throw new BadRequest('auth requires a username and password');
+    }
+    const before = current.market;
     const updated = updateSettings(db, patch);
     const m = updated.market;
     if (m.country !== before.country || m.currency !== before.currency || m.language !== before.language) {
