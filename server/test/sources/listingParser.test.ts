@@ -52,3 +52,27 @@ describe('parseListing', () => {
     expect(parseListing('The Office DVD', office)).toEqual({ format: 'dvd', coverage: null, confidence: 'low' });
   });
 });
+
+describe('parseListing: sequels and other library titles', () => {
+  const matrix = {
+    kind: 'movie' as const, title: 'The Matrix', year: 1999,
+    otherTitles: ['The Matrix Reloaded', 'The Matrix Revolutions', 'The Matrix Resurrections'],
+  };
+  it('drops listings naming a longer title from the library', () => {
+    expect(parseListing('The Matrix Resurrections DVD Keanu Reeves NEW', matrix)).toBeNull();
+    expect(parseListing('The Matrix Reloaded Blu-ray', matrix)).toBeNull();
+  });
+  it('keeps the title itself, including with actor names after it', () => {
+    expect(parseListing('The Matrix: Keanu Reeves Laurence Fishburne DVD - NEW SEALED', matrix)?.confidence).toBe('high');
+    expect(parseListing('The Matrix 4K UHD Blu-ray Keanu Reeves NEW', matrix)?.confidence).toBe('high');
+  });
+  it('a number, roman numeral or Part right after the title is low confidence', () => {
+    const alien = { kind: 'movie' as const, title: 'Alien', year: 1979 };
+    expect(parseListing('Alien 3 DVD', alien)?.confidence).toBe('low');
+    expect(parseListing('Creed II Blu-ray', { ...alien, title: 'Creed', year: 2015 })?.confidence).toBe('low');
+    expect(parseListing('The Matrix 4-Film Deja vu Collection DVD NEW', matrix)?.confidence).toBe('low');
+    expect(parseListing('A Quiet Place Part II Blu-ray', { ...alien, title: 'A Quiet Place', year: 2018 })?.confidence).toBe('low');
+    // "4K" is a format, not a sequel number.
+    expect(parseListing('Alien 4K UHD 1979', alien)?.confidence).toBe('high');
+  });
+});

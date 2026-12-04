@@ -11,6 +11,11 @@ export interface TitleQuery {
   tvdbId: number | null;
   imdbId: string | null;
   market: Market;
+  /**
+   * Longer titles of the same kind in the library that start with this one ("Cars 2" for "Cars").
+   * A listing naming one of them is about that title, not this one.
+   */
+  otherTitles?: string[];
 }
 
 export interface OfferInput {

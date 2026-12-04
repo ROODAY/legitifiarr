@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_MARKET } from '../../src/domain/market.js';
+import { ebayCondition } from '../../src/sources/ebay.js';
 import { getSourceDefinition } from '../../src/sources/registry.js';
 import type { TitleQuery } from '../../src/sources/types.js';
 
@@ -87,5 +88,21 @@ describe('ebay source', () => {
     expect(calls).toHaveLength(1);
     const bad = (async () => new Response('', { status: 401 })) as typeof fetch;
     await expect(def.create(cfg, bad).test()).rejects.toThrow('eBay returned HTTP 401');
+  });
+});
+
+describe('ebayCondition', () => {
+  it('uses the condition id when present: 1000-1999 is new', () => {
+    expect(ebayCondition({ conditionId: '1000', condition: 'Brand New' })).toBe('new');
+    expect(ebayCondition({ conditionId: '1500', condition: 'New other (see details)' })).toBe('new');
+    expect(ebayCondition({ conditionId: '2750', condition: 'Like New' })).toBe('used');
+    expect(ebayCondition({ conditionId: '3000', condition: 'Used' })).toBe('used');
+  });
+  it('falls back to the condition text', () => {
+    expect(ebayCondition({ condition: 'Brand New' })).toBe('new');
+    expect(ebayCondition({ condition: 'New' })).toBe('new');
+    expect(ebayCondition({ condition: 'Like New' })).toBe('used');
+    expect(ebayCondition({ condition: 'Newish' })).toBe('used');
+    expect(ebayCondition({})).toBe('used');
   });
 });

@@ -39,9 +39,12 @@ function detectFormat(text: string, kw: ListingKeywords): PhysicalFormat | null 
   return null;
 }
 
+/** Right after the title, these usually mean a sequel or a multi-film set ("Alien 3", "Creed II", "Part 2"). */
+const SEQUEL_MARKER = /^(?:[2-9]|i{2,3}|iv|v|vi{1,3}|ix|x|part|chapter|vol|volume)$/;
+
 export function parseListing(
   text: string,
-  q: { kind: 'movie' | 'series'; title: string; year: number | null },
+  q: { kind: 'movie' | 'series'; title: string; year: number | null; otherTitles?: string[] },
   language = 'en',
 ): ParsedListing | null {
   const kw = LISTING_KEYWORDS[language] ?? LISTING_KEYWORDS['en']!;
@@ -51,9 +54,14 @@ export function parseListing(
   const paddedText = ` ${normalizeTitle(text)} `;
   const paddedTitle = ` ${normalizeTitle(q.title)} `;
   if (!paddedText.includes(paddedTitle)) return null;
+  // Names a longer title from the library ("The Matrix Resurrections" when looking for "The Matrix").
+  if (q.otherTitles?.some((t) => paddedText.includes(` ${normalizeTitle(t)} `))) return null;
+  const nextWord = paddedText.slice(paddedText.indexOf(paddedTitle) + paddedTitle.length).split(' ')[0] ?? '';
+  const sequelLike = SEQUEL_MARKER.test(nextWord);
 
   if (q.kind === 'movie') {
-    let confidence: Confidence = kw.seriesWords.test(text) || kw.lowConfidence.test(text) ? 'low' : 'high';
+    let confidence: Confidence =
+      sequelLike || kw.seriesWords.test(text) || kw.lowConfidence.test(text) ? 'low' : 'high';
     if (q.year !== null) {
       // Strip the title itself so years inside it ("Blade Runner 2049") are not mistaken for release years.
       const rest = paddedText.replace(paddedTitle, ' ');
@@ -71,6 +79,6 @@ export function parseListing(
     const seasons = parseSeasonList(text);
     if (seasons) coverage = { kind: 'seasons', seasons };
   }
-  const confidence: Confidence = coverage !== null && !kw.lowConfidence.test(text) ? 'high' : 'low';
+  const confidence: Confidence = coverage !== null && !sequelLike && !kw.lowConfidence.test(text) ? 'high' : 'low';
   return { format, coverage, confidence };
 }

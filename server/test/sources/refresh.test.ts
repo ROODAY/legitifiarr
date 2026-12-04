@@ -122,6 +122,22 @@ describe('refreshTitlePrices', () => {
   });
 });
 
+describe('title query', () => {
+  it('passes longer library titles of the same kind as otherTitles', async () => {
+    const db = openDb(':memory:');
+    const cars = db.insert(titles).values({ kind: 'movie', title: 'Cars', year: 2006, tmdbId: 1 }).returning().get().id;
+    db.insert(titles).values({ kind: 'movie', title: 'Cars 2', year: 2011, tmdbId: 2 }).run();
+    db.insert(titles).values({ kind: 'movie', title: 'Carsick', year: 2020, tmdbId: 3 }).run();
+    db.insert(titles).values({ kind: 'series', title: 'Cars Toons', year: 2008, tvdbId: 4 }).run();
+    addSource(db, 'spy');
+    let seen: string[] | undefined;
+    const spy = def('spy', async () => []);
+    spy.create = () => ({ test: async () => {}, search: async (q) => { seen = q.otherTitles; return []; } });
+    await refreshTitlePrices(db, cars, http, NOW, [spy]);
+    expect(seen).toEqual(['Cars 2']);
+  });
+});
+
 describe('per-source limits', () => {
   it('skips sources that do not search this kind of title', async () => {
     const db = openDb(':memory:');

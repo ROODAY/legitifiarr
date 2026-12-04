@@ -4,6 +4,7 @@ import type { Db } from '../db/db.js';
 import { offers, priceSources, titles } from '../db/schema.js';
 import { getSettings } from '../settings.js';
 import { throttledFetch } from './http.js';
+import { normalizeTitle } from './titleMatch.js';
 import { sourceDefinitions } from './registry.js';
 import type { PriceSourceDefinition, TitleQuery } from './types.js';
 
@@ -27,9 +28,13 @@ async function refreshOne(
   const title = db.select().from(titles).where(eq(titles.id, titleId)).get();
   if (!title) return [];
   const market = getSettings(db).market;
+  const prefix = `${normalizeTitle(title.title)} `;
+  const otherTitles = db.select({ title: titles.title }).from(titles).where(eq(titles.kind, title.kind)).all()
+    .map((t) => t.title)
+    .filter((t) => normalizeTitle(t).startsWith(prefix));
   const q: TitleQuery = {
     titleId, kind: title.kind as TitleQuery['kind'], title: title.title, year: title.year,
-    tmdbId: title.tmdbId, tvdbId: title.tvdbId, imdbId: title.imdbId, market,
+    tmdbId: title.tmdbId, tvdbId: title.tvdbId, imdbId: title.imdbId, market, otherTitles,
   };
   const nowIso = now.toISOString();
   const results: SourceRunResult[] = [];

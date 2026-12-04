@@ -27,8 +27,16 @@ interface EbayItem {
   title?: string;
   itemWebUrl?: string;
   condition?: string;
+  conditionId?: string;
   price?: EbayMoney;
   shippingOptions?: { shippingCost?: EbayMoney }[];
+}
+
+/** eBay condition ids 1000-1999 are the New family (New, New other, New with defects); "Like New" (2750) is used. */
+export function ebayCondition(item: { condition?: string; conditionId?: string }): 'new' | 'used' {
+  const id = Number(item.conditionId);
+  if (Number.isFinite(id) && id > 0) return id >= 1000 && id < 2000 ? 'new' : 'used';
+  return /^(brand )?new\b/i.test(item.condition ?? '') ? 'new' : 'used';
 }
 
 function create(config: Record<string, string>, http: HttpFetch): PriceSource {
@@ -90,7 +98,7 @@ function create(config: Record<string, string>, http: HttpFetch): PriceSource {
           store: 'eBay',
           listingTitle: item.title,
           format: parsed.format,
-          condition: item.condition?.startsWith('New') ? 'new' : 'used',
+          condition: ebayCondition(item),
           priceMinor: Math.round((price + shipping) * 100),
           currency,
           url: item.itemWebUrl,
