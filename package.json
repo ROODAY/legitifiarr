@@ -1,6 +1,7 @@
 {
   "name": "legitifiarr",
   "private": true,
+  "license": "GPL-3.0-only",
   "workspaces": ["server", "web"],
   "engines": { "node": ">=22" },
   "scripts": {
