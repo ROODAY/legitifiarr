@@ -48,7 +48,7 @@ export function OffersTable({ offers, sources, defaults, kind, onBought, onEditC
         </Chip.Group>
         <Chip checked={showLow} onChange={setShowLow} size="xs">Show unsure matches</Chip>
       </Group>
-      <Table>
+      <Table className="legit-table" highlightOnHover>
         <Table.Thead>
           <Table.Tr>
             <Table.Th>Listing</Table.Th><Table.Th>Format</Table.Th><Table.Th>Condition</Table.Th>

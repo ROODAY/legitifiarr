@@ -1,3 +1,4 @@
+import { errorMessage } from '../errors.js';
 import { and, eq } from 'drizzle-orm';
 import { getConnectorDefinition } from '../connectors/registry.js';
 import type { HttpFetch, LibraryItem } from '../connectors/types.js';
@@ -116,7 +117,7 @@ export async function syncAll(db: Db, http: HttpFetch): Promise<Record<number, S
         .run();
       out[c.id] = res;
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = errorMessage(err);
       db.update(connectors).set({ lastError: message }).where(eq(connectors.id, c.id)).run();
       out[c.id] = { error: message };
     }

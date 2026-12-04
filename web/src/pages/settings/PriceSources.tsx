@@ -1,17 +1,25 @@
-import { Alert, Badge, Button, Group, Modal, PasswordInput, Select, Stack, Switch, Table, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Modal, PasswordInput, Select, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
+import { notifications } from '@mantine/notifications';
+import { IconPlugConnected } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
 import type { PriceSource, PriceSourceType } from '../../api/types';
-import { useApiMutation } from '../../lib/mutate';
+import { AddCard, ModalFooter, SettingsCard, type CardLabel } from '../../components/cards';
+import { Page, PageToolbar, SectionTitle, ToolbarButton } from '../../components/layout';
 import { confirmDelete } from '../../lib/confirm';
+import { useApiMutation } from '../../lib/mutate';
 
 const KEY = ['price-sources'];
 
 interface FormValues { type: string; name: string; enabled: boolean; config: Record<string, string> }
+type TestResults = Record<number, { ok: boolean; error?: string }>;
 
-function SourceForm({ editing, types, onClose }: { editing: PriceSource | null; types: PriceSourceType[]; onClose: () => void }) {
+function SourceForm({ editing, types, onClose, onDelete }: {
+  editing: PriceSource | null; types: PriceSourceType[]; onClose: () => void; onDelete: () => void;
+}) {
+  const [result, setResult] = useState<{ ok: boolean; error?: string } | null>(null);
   const form = useForm<FormValues>({
     initialValues: editing
       ? { type: editing.type, name: editing.name, enabled: editing.enabled, config: editing.config }
@@ -26,9 +34,10 @@ function SourceForm({ editing, types, onClose }: { editing: PriceSource | null; 
     [KEY],
     onClose,
   );
+  const test = useApiMutation(() => api.sources.test(editing!.id), [KEY], setResult);
   return (
     <form onSubmit={form.onSubmit((v) => save.mutate(v))}>
-      <Stack>
+      <Stack gap="sm">
         <Select
           label="Type"
           data={types.map((t) => ({ value: t.type, label: t.label }))}
@@ -39,6 +48,7 @@ function SourceForm({ editing, types, onClose }: { editing: PriceSource | null; 
             const t = types.find((x) => x.type === v);
             form.setValues({ type: v ?? '', name: t?.label ?? '', config: {} });
           }}
+          description={def ? `Prices for ${def.kinds.join(' and ')} copies` : undefined}
         />
         <TextInput label="Name" required {...form.getInputProps('name')} />
         {def?.configFields.map((f) => {
@@ -46,8 +56,17 @@ function SourceForm({ editing, types, onClose }: { editing: PriceSource | null; 
           return <Input key={f.key} label={f.label} required={f.required} {...form.getInputProps(`config.${f.key}`)} value={form.values.config[f.key] ?? ''} />;
         })}
         <Switch label="Enabled" {...form.getInputProps('enabled', { type: 'checkbox' })} />
-        <Button type="submit" loading={save.isPending}>Save</Button>
+        {result && (
+          <Alert color={result.ok ? 'green' : 'red'} p="xs">{result.ok ? 'Test OK' : `Test failed: ${result.error}`}</Alert>
+        )}
       </Stack>
+      <ModalFooter
+        onDelete={editing ? onDelete : undefined}
+        onTest={editing && !form.isDirty() ? () => test.mutate(undefined) : undefined}
+        testing={test.isPending}
+        onCancel={onClose}
+        saving={save.isPending}
+      />
     </form>
   );
 }
@@ -58,61 +77,73 @@ export function PriceSources() {
   const settings = useQuery({ queryKey: ['settings'], queryFn: api.settings.get });
   const [editing, setEditing] = useState<PriceSource | null>(null);
   const [open, setOpen] = useState(false);
-  const [results, setResults] = useState<Record<number, { ok: boolean; error?: string }>>({});
+  const [results, setResults] = useState<TestResults>({});
 
-  const test = useApiMutation((s: PriceSource) => api.sources.test(s.id).then((r) => ({ id: s.id, r })), [KEY], ({ id, r }) =>
-    setResults((prev) => ({ ...prev, [id]: r })),
+  const testAll = useApiMutation(
+    async () => {
+      const all = list.data ?? [];
+      const rs = await Promise.all(all.map((s) => api.sources.test(s.id).catch((e: Error) => ({ ok: false, error: e.message }))));
+      return Object.fromEntries(all.map((s, i) => [s.id, rs[i]!])) as TestResults;
+    },
+    [KEY],
+    (r) => {
+      setResults(r);
+      const failed = Object.values(r).filter((x) => !x.ok).length;
+      notifications.show({ color: failed ? 'red' : 'green', message: failed ? `${failed} source(s) failed the test` : 'All price sources OK' });
+    },
   );
-  const toggle = useApiMutation((s: PriceSource) => api.sources.update(s.id, { enabled: !s.enabled }), [KEY]);
-  const remove = useApiMutation((s: PriceSource) => api.sources.remove(s.id), [KEY]);
+  const remove = useApiMutation((s: PriceSource) => api.sources.remove(s.id), [KEY], () => setOpen(false));
 
   const country = settings.data?.market.country;
-  const unsupported = (s: PriceSource) => {
-    const sc = types.data?.find((t) => t.type === s.type)?.supportedCountries;
-    return !!country && Array.isArray(sc) && !sc.includes(country);
+  const typeOf = (s: PriceSource) => types.data?.find((t) => t.type === s.type);
+  const labelsFor = (s: PriceSource): CardLabel[] => {
+    const t = typeOf(s);
+    const labels: CardLabel[] = [];
+    for (const k of t?.kinds ?? []) labels.push({ text: k === 'physical' ? 'Physical' : 'Digital', color: 'legit' });
+    if (!s.enabled) labels.push({ text: 'Disabled', color: 'gray' });
+    const sc = t?.supportedCountries;
+    if (country && Array.isArray(sc) && !sc.includes(country)) labels.push({ text: `Not in ${country}`, color: 'yellow' });
+    const r = results[s.id];
+    if (r) labels.push(r.ok ? { text: 'Test OK', color: 'green' } : { text: 'Test failed', color: 'red', title: r.error });
+    else if (s.lastError) labels.push({ text: 'Failing', color: 'red', title: s.lastError });
+    return labels;
   };
+  const edit = (s: PriceSource | null) => { setEditing(s); setOpen(true); };
 
   return (
-    <Stack>
-      <Group justify="space-between">
-        <Title order={2}>Price sources</Title>
-        <Button disabled={!types.data} onClick={() => { setEditing(null); setOpen(true); }}>Add price source</Button>
-      </Group>
-      {list.error && <Alert color="red">{list.error.message}</Alert>}
-      <Table>
-        <Table.Thead>
-          <Table.Tr><Table.Th>Name</Table.Th><Table.Th>Type</Table.Th><Table.Th>Enabled</Table.Th><Table.Th>Health</Table.Th><Table.Th /></Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {(list.data ?? []).map((s) => {
-            const r = results[s.id];
-            return (
-              <Table.Tr key={s.id}>
-                <Table.Td>
-                  {s.name} {unsupported(s) && <Badge color="yellow">Not available in {country}</Badge>}
-                </Table.Td>
-                <Table.Td>{types.data?.find((t) => t.type === s.type)?.label ?? s.type}</Table.Td>
-                <Table.Td><Switch checked={s.enabled} onChange={() => toggle.mutate(s)} aria-label={`Enable ${s.name}`} /></Table.Td>
-                <Table.Td>
-                  <Text size="sm">Last success: {s.lastSuccessAt ? new Date(s.lastSuccessAt).toLocaleString() : 'Never'}</Text>
-                  {s.lastError && <Text c="red" size="sm">{s.lastError}</Text>}
-                  {r && <Text c={r.ok ? 'green' : 'red'} size="sm">{r.ok ? 'Test OK' : `Test failed: ${r.error}`}</Text>}
-                </Table.Td>
-                <Table.Td>
-                  <Group gap="xs" wrap="nowrap">
-                    <Button size="xs" variant="default" loading={test.isPending && test.variables?.id === s.id} onClick={() => test.mutate(s)}>Test</Button>
-                    <Button size="xs" variant="default" onClick={() => { setEditing(s); setOpen(true); }}>Edit</Button>
-                    <Button size="xs" color="red" variant="light" onClick={() => confirmDelete(s.name, () => remove.mutate(s))}>Delete</Button>
-                  </Group>
-                </Table.Td>
-              </Table.Tr>
-            );
-          })}
-        </Table.Tbody>
-      </Table>
-      <Modal opened={open} onClose={() => setOpen(false)} title={editing ? 'Edit price source' : 'Add price source'}>
-        {open && types.data && <SourceForm editing={editing} types={types.data} onClose={() => setOpen(false)} />}
+    <Page
+      toolbar={
+        <PageToolbar
+          left={<ToolbarButton icon={IconPlugConnected} label="Test All" spinning={testAll.isPending} disabled={testAll.isPending || !list.data?.length} onClick={() => testAll.mutate(undefined)} />}
+        />
+      }
+    >
+      <SectionTitle>Price sources</SectionTitle>
+      {list.error && <Alert color="red" mb="md">{list.error.message}</Alert>}
+      <div className="legit-cards">
+        {(list.data ?? []).map((s) => {
+          const r = results[s.id];
+          const error = r && !r.ok ? r.error : s.lastError;
+          return (
+            <SettingsCard key={s.id} name={s.name} labels={labelsFor(s)} onClick={() => edit(s)}>
+              <Text size="xs" c="dimmed" mt={8}>{typeOf(s)?.label ?? s.type}</Text>
+              <Text size="xs" c="dimmed">Last success: {s.lastSuccessAt ? new Date(s.lastSuccessAt).toLocaleString() : 'never'}</Text>
+              {error && <Text size="xs" c="red" mt={4} lineClamp={2}>{error}</Text>}
+            </SettingsCard>
+          );
+        })}
+        {types.data && <AddCard label="Add price source" onClick={() => edit(null)} />}
+      </div>
+      <Modal opened={open} onClose={() => setOpen(false)} title={editing ? `Edit ${editing.name}` : 'Add price source'}>
+        {open && types.data && (
+          <SourceForm
+            editing={editing}
+            types={types.data}
+            onClose={() => setOpen(false)}
+            onDelete={() => editing && confirmDelete(editing.name, () => remove.mutate(editing))}
+          />
+        )}
       </Modal>
-    </Stack>
+    </Page>
   );
 }

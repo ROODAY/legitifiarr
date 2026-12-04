@@ -1,3 +1,4 @@
+import { errorMessage } from '../errors.js';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -67,7 +68,7 @@ export function registerConnectors(app: FastifyInstance, db: Db, http: HttpFetch
       await getConnectorDefinition(row.type).create({ url: row.url, apiKey: row.apiKey }, http).testConnection();
       return { ok: true };
     } catch (err) {
-      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+      return { ok: false, error: errorMessage(err) };
     }
   });
 

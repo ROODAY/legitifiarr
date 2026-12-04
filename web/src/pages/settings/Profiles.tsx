@@ -1,12 +1,14 @@
-import { Alert, Badge, Button, Group, Modal, Select, Stack, Switch, Table, TextInput, Title } from '@mantine/core';
+import { Alert, Modal, Select, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
 import type { Profile, ProfileInput } from '../../api/types';
+import { AddCard, ModalFooter, SettingsCard, type CardLabel } from '../../components/cards';
+import { Page, SectionTitle } from '../../components/layout';
+import { confirmDelete } from '../../lib/confirm';
 import { formatLabel } from '../../lib/format';
 import { useApiMutation } from '../../lib/mutate';
-import { confirmDelete } from '../../lib/confirm';
 
 const KEY = ['profiles'];
 const NONE = 'none';
@@ -17,7 +19,7 @@ const options = (values: readonly string[]) =>
 
 interface FormValues { name: string; physical: string; digital: string; isDefault: boolean }
 
-function ProfileForm({ editing, onClose }: { editing: Profile | null; onClose: () => void }) {
+function ProfileForm({ editing, onClose, onDelete }: { editing: Profile | null; onClose: () => void; onDelete: () => void }) {
   const form = useForm<FormValues>({
     initialValues: {
       name: editing?.name ?? '',
@@ -41,13 +43,13 @@ function ProfileForm({ editing, onClose }: { editing: Profile | null; onClose: (
   );
   return (
     <form onSubmit={form.onSubmit((v) => save.mutate(v))}>
-      <Stack>
+      <Stack gap="sm">
         <TextInput label="Name" required {...form.getInputProps('name')} />
-        <Select label="Physical minimum" data={options(PHYSICAL)} allowDeselect={false} {...form.getInputProps('physical')} />
-        <Select label="Digital minimum" data={options(DIGITAL)} allowDeselect={false} {...form.getInputProps('digital')} />
-        <Switch label="Default profile" disabled={editing?.isDefault} {...form.getInputProps('isDefault', { type: 'checkbox' })} />
-        <Button type="submit" loading={save.isPending}>Save</Button>
+        <Select label="Physical minimum" description="The lowest physical format that counts as legit" data={options(PHYSICAL)} allowDeselect={false} {...form.getInputProps('physical')} />
+        <Select label="Digital minimum" description="The lowest digital quality that counts as legit" data={options(DIGITAL)} allowDeselect={false} {...form.getInputProps('digital')} />
+        <Switch label="Default profile" description="Used for titles without a profile of their own" disabled={editing?.isDefault} {...form.getInputProps('isDefault', { type: 'checkbox' })} />
       </Stack>
+      <ModalFooter onDelete={editing && !editing.isDefault ? onDelete : undefined} onCancel={onClose} saving={save.isPending} />
     </form>
   );
 }
@@ -56,39 +58,36 @@ export function Profiles() {
   const list = useQuery({ queryKey: KEY, queryFn: api.profiles.list });
   const [editing, setEditing] = useState<Profile | null>(null);
   const [open, setOpen] = useState(false);
-  const remove = useApiMutation((p: Profile) => api.profiles.remove(p.id), [KEY, ['titles'], ['summary']]);
-  const label = (v: string | null) => (v ? formatLabel(v as never) : 'Not wanted');
+  const remove = useApiMutation((p: Profile) => api.profiles.remove(p.id), [KEY, ['titles'], ['summary']], () => setOpen(false));
+  const edit = (p: Profile | null) => { setEditing(p); setOpen(true); };
+  const labelsFor = (p: Profile): CardLabel[] => [
+    ...(p.physicalMin ? [{ text: `${formatLabel(p.physicalMin as never)}+`, color: 'legit' }] : []),
+    ...(p.digitalMin ? [{ text: `${formatLabel(p.digitalMin as never)}+`, color: 'legit' }] : []),
+    ...(p.isDefault ? [{ text: 'Default', color: 'green' }] : []),
+  ];
 
   return (
-    <Stack>
-      <Group justify="space-between">
-        <Title order={2}>Profiles</Title>
-        <Button onClick={() => { setEditing(null); setOpen(true); }}>Add profile</Button>
-      </Group>
-      {list.error && <Alert color="red">{list.error.message}</Alert>}
-      <Table>
-        <Table.Thead>
-          <Table.Tr><Table.Th>Name</Table.Th><Table.Th>Physical</Table.Th><Table.Th>Digital</Table.Th><Table.Th /></Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {(list.data ?? []).map((p) => (
-            <Table.Tr key={p.id}>
-              <Table.Td>{p.name} {p.isDefault && <Badge>default</Badge>}</Table.Td>
-              <Table.Td>{label(p.physicalMin)}</Table.Td>
-              <Table.Td>{label(p.digitalMin)}</Table.Td>
-              <Table.Td>
-                <Group gap="xs" wrap="nowrap">
-                  <Button size="xs" variant="default" onClick={() => { setEditing(p); setOpen(true); }}>Edit</Button>
-                  <Button size="xs" color="red" variant="light" disabled={p.isDefault} onClick={() => confirmDelete(p.name, () => remove.mutate(p))}>Delete</Button>
-                </Group>
-              </Table.Td>
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
-      <Modal opened={open} onClose={() => setOpen(false)} title={editing ? 'Edit profile' : 'Add profile'}>
-        {open && <ProfileForm editing={editing} onClose={() => setOpen(false)} />}
+    <Page>
+      <SectionTitle>Profiles</SectionTitle>
+      <Text c="dimmed" size="sm" mb="md">
+        A profile sets the minimum format that counts as owning a title legitimately, physical or digital.
+      </Text>
+      {list.error && <Alert color="red" mb="md">{list.error.message}</Alert>}
+      <div className="legit-cards">
+        {(list.data ?? []).map((p) => (
+          <SettingsCard key={p.id} name={p.name} labels={labelsFor(p)} onClick={() => edit(p)} />
+        ))}
+        <AddCard label="Add profile" onClick={() => edit(null)} />
+      </div>
+      <Modal opened={open} onClose={() => setOpen(false)} title={editing ? `Edit profile – ${editing.name}` : 'Add profile'}>
+        {open && (
+          <ProfileForm
+            editing={editing}
+            onClose={() => setOpen(false)}
+            onDelete={() => editing && confirmDelete(editing.name, () => remove.mutate(editing))}
+          />
+        )}
       </Modal>
-    </Stack>
+    </Page>
   );
 }

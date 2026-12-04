@@ -1,3 +1,4 @@
+import { errorMessage } from '../errors.js';
 import { and, asc, eq, isNull, lt, or } from 'drizzle-orm';
 import type { HttpFetch } from '../connectors/types.js';
 import type { Db } from '../db/db.js';
@@ -78,7 +79,7 @@ async function refreshOne(
       });
       results.push({ priceSourceId: row.id, ok: true, count: found.length });
     } catch (e) {
-      const error = e instanceof Error ? e.message : String(e);
+      const error = errorMessage(e);
       db.update(priceSources)
         .set({ lastError: error, lastErrorAt: nowIso }).where(eq(priceSources.id, row.id)).run();
       results.push({ priceSourceId: row.id, ok: false, count: 0, error });

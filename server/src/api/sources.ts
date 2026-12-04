@@ -1,3 +1,4 @@
+import { errorMessage } from '../errors.js';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -102,7 +103,7 @@ export function registerSources(app: FastifyInstance, db: Db, http: HttpFetch): 
       await getSourceDefinition(row.type).create(row.config as Record<string, string>, http).test();
       return { ok: true };
     } catch (err) {
-      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+      return { ok: false, error: errorMessage(err) };
     }
   });
 }
